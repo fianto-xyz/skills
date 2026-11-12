@@ -26,7 +26,8 @@ included). Needs an SDK/CLI release that has `network`; default the key's networ
 - A devnet call may answer 503 `service_busy` with `Retry-After`: retry after the delay.
 - **Card payments on devnet** use Stripe test mode: the merchant connects Stripe **test** keys
   (`pk_test_`, `rk_test_`) on the devnet dashboard, separately from the live keys on mainnet (live
-  Stripe keys work only on mainnet). Nothing is set per rail in your code.
+  Stripe keys work only on mainnet). Nothing is set per rail in your code. Forcing a card-subscription
+  renewal from the dashboard works only on devnet.
 
 ### Stripe test cards
 
