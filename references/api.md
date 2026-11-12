@@ -15,7 +15,7 @@ Live pages: https://docs.fianto.xyz/developers/overview.md,
   subscriptions and events are scoped to the calling application.
 - Keys work only while the merchant account is approved and active.
 
-## The 20 endpoints
+## The 23 endpoints
 
 | Area | Endpoints |
 |---|---|
@@ -25,11 +25,13 @@ Live pages: https://docs.fianto.xyz/developers/overview.md,
 | Payments | `GET /v1/payments`, `GET /v1/payments/{id}` |
 | Subscriptions | `GET /v1/subscriptions`, `GET /v1/subscriptions/{id}`, `POST /v1/subscriptions/{id}/cancel` |
 | Products / prices | `GET /v1/products`, `GET /v1/products/{id}`, `GET /v1/prices`, `GET /v1/prices/{id}` |
+| Invoices (read-only) | `GET /v1/invoices`, `GET /v1/invoices/{id}`, `GET /v1/invoices/{id}/pdf` (no SDK method; see https://docs.fianto.xyz/developers/invoices.md) |
 | Events | `GET /v1/events`, `GET /v1/events/{id}` |
 | Webhooks | `POST /v1/webhook/test-event` |
 
-Nothing else exists: no refunds, no customers API, no product/price writes, no redelivery API,
-no webhook-endpoint management API.
+Nothing else exists: no refund, dispute, balance or payout endpoint (card refunds, disputes, Stripe
+balances and payouts are dashboard only; crypto refunds are sent from the merchant's wallet), no
+customers API, no product/price writes, no redelivery API, no webhook-endpoint management API.
 
 ## Authentication: HTTP Basic
 
@@ -74,7 +76,8 @@ Common codes: 400 `validation_failed` (also for unknown fields), 401 `invalid_ap
 `amount_or_price_required`, 400 `amount_out_of_range`, 400 `url_insecure`, 400
 `expires_at_out_of_range`, 404 `price_not_found`, 409 `order_already_paid`, 409 `payment_in_progress`,
 409 `session_not_reissuable`, 409 `session_not_cancelable`, 409 `checkout_unavailable`, 422
-`merchant_token_account_missing`, 400 `price_id_required` / `amount_not_allowed`, 422
+`merchant_token_account_missing`, 422 `payment_method_unavailable` (`field: "payment_methods"`, plus
+`method: "card"`; checkout.md), 400 `price_id_required` / `amount_not_allowed`, 422
 `price_not_recurring`, 429 `plan_limit_reached`, 409 `subscription_already_ended`, 409
 `webhook_endpoint_not_active`, 429 `rate_limited`, 500 `internal_error`.
 
@@ -82,16 +85,20 @@ Codes the hosted checkout page handles (never a response to your server, but in 
 `payer_is_merchant` (the payer connected your receiving wallet), 422 `transaction_expired` (approved
 after the payment expired, about 60–90 s in the wallet; nothing sent), 422 `transaction_would_fail`
 (Fianto simulated the signed payment, it would have failed on Solana; nothing sent). The session stays
-open and the payer presses Pay again; your server needs no handling for them.
+open and the payer presses Pay again; your server needs no handling for them. Also 409
+`gateway_not_offered` ("This checkout session does not offer that way to pay. Choose another one."),
+answered on the checkout page's build, never on create.
 
 ### SDK error classes
 
-All extend `FiantoError`. `APIError` (`status`, `code`, `message`, `field`, `details`, `requestId`,
-`headers`) with subclasses `AuthenticationError` 401, `PermissionDeniedError` 403,
+All extend `FiantoError`. `APIError` (`status`, `code`, `message`, `field`, `details`, `method` (set on
+`payment_method_unavailable`), `requestId`, `headers`) with subclasses `AuthenticationError` 401, `PermissionDeniedError` 403,
 `InvalidRequestError` 400/422, `NotFoundError` 404, `ConflictError` 409, `RateLimitError` 429
 (`retryAfterSeconds`), `ServiceUnavailableError` 503, `InternalServerError` other 5xx. Plus
 `ConnectionError`, `TimeoutError` (both carry `idempotencyKey` after a failed POST), `AbortError`,
-`UsdcError`.
+`AmountError` (`invalid_amount`, from `usd`, `money` and `refundDelta`; `UsdcError` is its subclass, code
+`invalid_usdc_amount`), and `RefundStatusError` (`unknown_refund_status`, from `refundDelta` in
+`@fianto/sdk/webhooks`).
 
 Check codes with `isFiantoError(err, ErrorCode.OrderAlreadyPaid)` / `isAPIError(err)` rather than
 `instanceof` (dual ESM/CJS loads break `instanceof`).

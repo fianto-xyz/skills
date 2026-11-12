@@ -1,6 +1,7 @@
 # Checkout sessions (one-time payments)
 
 Live pages: https://docs.fianto.xyz/developers/checkout-sessions.md,
+https://docs.fianto.xyz/developers/card-payments.md,
 https://docs.fianto.xyz/concepts/payment-lifecycle.md, https://docs.fianto.xyz/concepts/finality.md
 
 ## Create: `POST /v1/checkout-sessions`
@@ -12,13 +13,14 @@ SDK: `fianto.checkoutSessions.create(params, { idempotencyKey? })`.
 | `mode` | `payment` (here) or `subscription` (see subscriptions.md). Required |
 | `order_id` | Your own id, up to 128 chars. Required |
 | `price_id` | An active ONE-TIME price on an active product (`fian_price_…`). Send this **or** `amount` |
-| `amount` + `description` | Decimal USDC **string**, `"0.01"` to `"1000000"`, max 6 decimals (`"12.50"`). `description` (≤1,000 chars) is required with `amount` |
+| `amount` + `description` | Decimal USDC **string**, `"0.01"` to `"1000000"`, max 6 decimals (`"12.50"`). `description` (≤1,000 chars) is required with `amount`. A card is offered only for whole cents from 0.50 to 999,999.99 |
 | `success_url`, `cancel_url` | `https` only, ≤2,048 chars. Required |
 | `ui_mode` | `redirect` (default) or `popup` |
 | `expires_at` | 5 minutes to 24 hours from now. Default 30 minutes |
 | `customer_email`, `customer_reference` | Your own details about the payer |
 | `metadata` | ≤20 keys; key ≤40 chars, value ≤500 |
 | `line_items` | ≤50, display only: fianto never sums or checks them against the amount |
+| `payment_methods` | Optional: one or two unique values of `crypto` and `card`. Omit it to offer every method the merchant has enabled. `["card"]` that no card can serve → 422 `payment_method_unavailable` (see below) |
 
 Unknown fields → 400 `validation_failed` (`field` names the first one). A JSON number for `amount`
 also fails `validation_failed`: send a string.
@@ -53,9 +55,10 @@ changed terms a new `order_id`, e.g. include a cart version).
 
 ## Fulfil from fianto, never from the browser
 
-The checkout page shows the payer success at **confirmed**. fianto marks the order `PAID`, the
-payment `SUCCEEDED`, and sends `order.paid` (+ `checkout.session.completed` if the session was still
-`OPEN`) only at **finalized**. Reaching `success_url` or a popup `succeeded` proves nothing. Fulfil
+For crypto, the checkout page shows the payer success at **confirmed**. fianto marks the order `PAID`,
+the payment `SUCCEEDED`, and sends `order.paid` (+ `checkout.session.completed` if the session was
+still `OPEN`) only at **finalized**. For a one-time card payment the same happens in one step, as soon
+as Stripe reports its checkout complete and paid. Reaching `success_url` or a popup `succeeded` proves nothing. Fulfil
 from the verified `order.paid` webhook, or from a server-side read showing the order `PAID`
 (`fianto.orders.retrieveByOrderId(orderId)` → `GET /v1/orders/lookup?order_id=`). Make the
 `success_url` page say "we're confirming your payment".
@@ -78,43 +81,109 @@ Both are POSTs → need an `Idempotency-Key` (the SDK adds one).
 
 **Order** (payment mode only; subscription sessions create no order): `PENDING`, `PAID`, `EXPIRED`.
 
-- `PENDING → PAID` when a payment finalizes; `PENDING → EXPIRED` when its session expires.
+- `PENDING → PAID` when a payment succeeds (crypto: at finalized); `PENDING → EXPIRED` when its session expires.
 - `EXPIRED → PAID` when a late payment still settles. **`EXPIRED` is not final.**
 - `EXPIRED → PENDING` when you create a new session with the same `order_id` (the order takes the new
   terms). A cancelled session's order is reused the same way. There is no `CANCELED` order status.
 - Only a `PAID` order refuses a new session: 409 `order_already_paid`.
 
-**Payment**: `PROCESSING → CONFIRMED → SUCCEEDED`; `PROCESSING`/`CONFIRMED → FAILED`;
-`FAILED → PROCESSING` if the transfer lands after all. **`SUCCEEDED` is final; `FAILED` is not.**
+**Payment** (crypto): `PROCESSING → CONFIRMED → SUCCEEDED`; `PROCESSING`/`CONFIRMED → FAILED`;
+`FAILED → PROCESSING` if the transfer lands after all. A one-time card payment is created
+`SUCCEEDED`, never `PROCESSING` or `CONFIRMED`. **`SUCCEEDED` is the last status: a refund or a
+dispute never changes it** (they move `refunded_amount` / `refund_status`); **`FAILED` is not final.**
 A payment whose session was superseded (a newer session for the same order, or changed order terms)
 is recorded `FAILED` at finalized even though its funds landed — it never shows `SUCCEEDED` first.
 
 A `FAILED` payment can have its USDC in the merchant's wallet. Never tell a payer "you were not
-charged" from a status alone; check the payment first. There is no refund API: refunds are sent by the
-merchant from their own wallet.
+charged" from a status alone; check the payment first. The v1 API has no refund endpoint: a crypto
+refund is sent by the merchant from their own wallet, and a card payment is refunded from the
+dashboard.
 
 Sweeps: every 30 s fianto expires lapsed `OPEN` sessions (a payment in flight blocks expiry) → sends
 `checkout.session.expired` + `order.expired`. If instead a new create replaces a lapsed session, it
 sends `checkout.session.expired` but **no** `order.expired` (the order is reopened). Every 60 s fianto
 also scans for transfers carrying a session's reference (for 24 h after it closes); such payments
 start at `CONFIRMED`. A second transfer for an already `PAID` order → `order.duplicate_payment`
-(fianto records up to 20 unmatched transfers per session).
+(fianto records up to 20 unmatched transfers per session). A card charge on an already-paid order is
+refunded in full automatically, and `order.duplicate_payment` carries `duplicate: { signature: null,
+amount, gateway: "stripe" }`.
 
-A payment that finalizes after its session `EXPIRED`/`CANCELED` still pays the order (`order.paid`,
-no `checkout.session.completed`) — unless a newer session was opened for that order, in which case
-the payment is `FAILED` with funds landed. Keep the webhook route listening.
+A payment that succeeds (crypto: finalizes) after its session `EXPIRED`/`CANCELED` still pays the order (`order.paid`,
+no `checkout.session.completed`) — unless a newer session was opened for that order: then a crypto
+payment is `FAILED` with funds landed, and a card charge is refunded in full automatically. Keep the
+webhook route listening.
 
 ## Payer-side limits you may see reported
 
 - The checkout page refuses `build_limit_reached` (10 successful builds / 30 attempts per session) or
   `too_close_to_expiry` (no build in the last 120 s): cancel and create a new session with the same
   `order_id`.
-- The payer needs an existing, unfrozen USDC token account, and the price + fee + network fee in USDC
+- A crypto payer needs an existing, unfrozen USDC token account, and the price + fee + network fee in USDC
   (the session's `total_amount`). Payers need no
   SOL: fianto pays the Solana network fee and any account deposit.
 - The merchant's receiving wallet must already have a USDC token account, or create fails with 422
   `merchant_token_account_missing` (fix: send that wallet any amount of USDC once). fianto never creates
   token accounts.
+
+## Card or crypto
+
+A payer can pay by card once the merchant connected their own Stripe account and turned **Card
+payments** on (dashboard). The same calls and events serve both rails. Needs `@fianto/sdk` 0.7.0+.
+
+```ts
+import { Fianto, isFiantoError } from '@fianto/sdk';
+
+const fianto = new Fianto();
+
+const terms = {
+  mode: 'payment',
+  amount: '10.00',
+  description: 'Order order_1001',
+  success_url: 'https://shop.example/thank-you',
+  cancel_url: 'https://shop.example/cart',
+} as const;
+
+try {
+  await fianto.checkoutSessions.create({ ...terms, order_id: 'order_1001', payment_methods: ['card'] });
+} catch (err) {
+  if (isFiantoError(err, 'payment_method_unavailable')) {
+    // No card can be offered for this checkout. The refused create made nothing, so retry the same order_id with crypto.
+    await fianto.checkoutSessions.create({ ...terms, order_id: 'order_1001', payment_methods: ['crypto'] });
+  } else {
+    throw err;
+  }
+}
+```
+
+- **422 `payment_method_unavailable`** (`field: "payment_methods"`, extra body key `method: "card"`,
+  SDK `err.method`): `["card"]` and no card can serve this checkout. For example Stripe is not
+  connected or needs attention, card payments are off, the card feature is off, the merchant is
+  suspended, the amount is not whole cents or is outside $0.50–$999,999.99, the session cannot stay
+  open the 31 minutes a Stripe checkout needs, or the session is not a one-time payment. The refused
+  create makes nothing (no session, no order): retry the same `order_id` with `["crypto"]`.
+  `["crypto", "card"]`, or no `payment_methods`, is never refused for card. To tell the payer, "Card
+  payment is not available for this checkout." is enough.
+- $999,999.99 is fianto's own card limit. Stripe's minimum depends on the merchant's settlement
+  currency, so a $0.50 card charge can still be refused.
+- **To change the methods of an existing order, use a new `order_id`.** The SDK route helpers answer
+  a switch to or from `['card']` with 409 `order_session_mismatch`, but an open session does not
+  echo its `payment_methods`, so `['crypto']` vs `['crypto', 'card']` cannot be told apart.
+- **Session:** `currency` is `"USD"`, fees `"0"` and `total_amount` = `amount` when it is card-only or
+  a card paid it; otherwise `"USDC"` with the crypto figures. Its `payment` is
+  `{ id, status, signature, gateway, method }`, or `null` while there is none.
+- **Payment** (v1): `gateway` `solana` | `stripe`, `method` `crypto` | `card`, `card`
+  `{ brand, last4 } | null` (either half can be null; null for crypto). A card payment has
+  `currency: "USD"`, fees `"0"`, `signature` / `slot` / `block_time` null and `customer.wallet` null;
+  every key of `customer` is null when Stripe gave no email.
+- **Order** (v1): `payment: { id, signature, gateway, method }` (all null while unpaid),
+  `refund_status` (`none` | `partial` | `full`) and `refunded_amount` (base units of `currency`).
+- Amounts stay 6-decimal base units of the record's `currency`, US dollars too: `"25000000"` = $25.00.
+  Show them with `money.format(amount, currency)`.
+- On a session that would offer a card at a discounted price, the discounted `amount` is rounded down
+  to whole cents and `discount_amount` grows to match.
+- Card refunds, disputes, Stripe balances and payouts are dashboard only (no v1 endpoint). Your server
+  sees their effect through `payment.refunded`, `payment.disputed` and each payment's
+  `refunded_amount` / `refund_status` (webhooks.md).
 
 ## Checkout errors
 
@@ -128,6 +197,7 @@ the payment is `FAILED` with funds landed. Keep the webhook route listening.
 | `price_not_found` / `price_archived` / `product_archived` / `price_type_mismatch` | `price_id` is not an active one-time price on an active product |
 | 409 `order_already_paid` | This `order_id` is paid → new `order_id` to charge again |
 | 422 `merchant_token_account_missing` | Receiving wallet has no USDC token account |
+| 422 `payment_method_unavailable` | `payment_methods: ["card"]` and no card can serve this checkout → retry the same `order_id` with `["crypto"]` (see Card or crypto) |
 | `url` is `null` | Order already has an open session, or you read instead of created → reissue |
 | 409 `session_not_reissuable` | Not open / <120 s left → cancel if open, then create again with same `order_id` |
 | 409 `payment_in_progress` | Wait; do not start a second payment for the order |

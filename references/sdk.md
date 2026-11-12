@@ -1,9 +1,11 @@
 # SDK packages and framework wiring
 
 Live pages: https://docs.fianto.xyz/developers/sdks/overview.md and the per-package pages
-`/developers/sdks/{sdk,nextjs,express,hono,js,react}.md`
+`/developers/sdks/{sdk,nextjs,express,hono,js,react}.md`, https://docs.fianto.xyz/developers/card-payments.md
 
-All packages are TypeScript, ESM + CommonJS (CLI: ESM only), Node.js ≥ 20.3.
+All packages are TypeScript, ESM + CommonJS (CLI: ESM only), Node.js ≥ 20.3. They share one version;
+card payments (`payment_methods`, the rail unions, `usd` / `money`, `refundDelta`, card samples) need
+0.7.0 or later.
 
 | Package | For | Runs on | Peer |
 |---|---|---|---|
@@ -58,7 +60,7 @@ Resources (params/fields are the API's snake_case):
 
 ```
 fianto.application.retrieve()
-fianto.checkoutSessions.create(params, opts?) / retrieve(id) / cancel(id) / reissueLink(id)
+fianto.checkoutSessions.create(params, opts?) / retrieve(id) / cancel(id) / reissueLink(id)   // params may carry payment_methods
 fianto.orders.retrieve(id) / list(params?) / retrieveByOrderId(orderId)
 fianto.payments.retrieve(id) / list(params?)
 fianto.subscriptions.retrieve(id) / list(params?) / cancel(id, { at: 'now' | 'period_end' })
@@ -75,15 +77,46 @@ options come **after** an empty params object: `fianto.checkoutSessions.cancel(i
 `list()` returns a `PagePromise`: `await` → `{ items, next_cursor }`; `for await (const x of
 fianto.orders.list({ limit: 100 }))` walks every item.
 
-Amounts helper — no floating point:
+Amounts helpers — no floating point. Amounts come back as 6-decimal base units of the record's
+`currency`: `"USDC"` for crypto, `"USD"` for card.
 
 ```ts
-import { usdc } from '@fianto/sdk';
+import { money, usd, usdc } from '@fianto/sdk';
 usdc.toBaseUnits('12.5');                    // '12500000'
 usdc.fromBaseUnits('12500000');              // '12.5'
 usdc.format('12500000');                     // '12.50 USDC'
 usdc.format('12500000', { symbol: false });  // '12.50'
+usd.toBaseUnits('25.00');                    // '25000000' (at most 2 decimals)
+usd.format('25000000');                      // '$25.00'
+money.format('25000000', 'USD');             // '$25.00'
+money.format('25000000', 'USDC');            // '25.00 USDC'
 ```
+
+`money.format(base, currency)` takes the payload's own `currency` (also `{ symbol: false }`).
+`usdc.toBaseUnits` throws `UsdcError`; `usd.*` and `money.format` (an unknown currency too) throw
+`AmountError` (`invalid_amount`), of which `UsdcError` is a subclass.
+
+Responses are typed by rail. `Payment` is `CryptoPayment | CardPayment`, and `Order['payment']` and
+`CheckoutSession['payment']` are unions on `method` too. Narrow on `method`
+before reading `signature` or `card`:
+
+```ts
+import { Fianto } from '@fianto/sdk';
+
+declare const paymentId: string;
+const fianto = new Fianto();
+
+const payment = await fianto.payments.retrieve(paymentId);
+if (payment.method === 'card') {
+  console.log(payment.card?.brand, payment.card?.last4); // either half can be null
+} else {
+  console.log(payment.signature); // the Solana signature
+}
+```
+
+Type-level changes from 0.6: `currency` widens to `'USDC' | 'USD'`; `interface X extends Payment` no
+longer compiles (use `type X = Payment & { … }`); an exhaustive `switch (event.type)` needs the new
+event types or a `default:` branch.
 
 ## Checkout route handler (`Checkout()` / `checkout()` / `createCheckoutHandler`)
 
@@ -97,11 +130,13 @@ usdc.format('12500000', { symbol: false });  // '12.50'
 Only `POST` (else 405 `method_not_allowed`), and only same-origin: `Sec-Fetch-Site: same-origin` or an
 `Origin` in `allowedOrigins` (else 403 `forbidden_origin`; a sibling subdomain is refused too). Answers 200 `{ id, url }`.
 Same `order_id` with an open session and the same terms → reissues its link; different terms → 409
-`order_session_mismatch`.
+`order_session_mismatch` (also a switch of `payment_methods` to or from `['card']`, with
+`fields: ['payment_methods']`).
 
 Errors reach the browser as `{ error: { code, message } }` only for an allowlist (`payment_in_progress`,
 `order_already_paid`, `checkout_unavailable`, `rate_limited`, `session_not_reissuable`,
-`subscription_preparing`, `plan_limit_reached`, `order_session_mismatch`, and param validation codes).
+`subscription_preparing`, `plan_limit_reached`, `order_session_mismatch`, `payment_method_unavailable`
+as "Card payment is not available for this checkout.", and param validation codes).
 Everything else — 401 (wrong keys, or an account not approved and active), any 403, 5xx,
 `merchant_token_account_missing` —
 reaches the browser as 500 `internal_error`; only `onError` shows the real cause.

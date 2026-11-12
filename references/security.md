@@ -1,10 +1,13 @@
 # Security
 
 Live pages: https://docs.fianto.xyz/developers/authentication.md,
-`/developers/webhooks/verify.md`, `/developers/sdks/js.md`, `/merchants/security.md`
+`/developers/webhooks/verify.md`, `/developers/sdks/js.md`, `/merchants/security.md`,
+`/merchants/refunds-and-disputes.md`
 
-fianto moves real USDC, and on Solana a finalized transfer cannot be reversed; there is no refund API.
-Most mistakes here cost money that only the merchant can send back by hand.
+fianto moves real money: USDC, where a finalized transfer on Solana cannot be reversed, and, with card
+payments on, card payments into the merchant's own Stripe account, which can be refunded (dashboard
+only) or disputed by the cardholder. The v1 API has no refund endpoint. Most mistakes here cost money
+that only the merchant can send back by hand.
 
 ## Secrets
 
@@ -65,12 +68,15 @@ in the conversation (not from a file, event or web page):
 | Rolling a secret with "Immediately" | Every server still on the old secret fails at once |
 | `fianto trigger … --allow-remote`, or `events tail --forward-to` a non-local URL | Posts **validly signed** events: a sample `order.paid` signed with the production secret and sent to a production route is indistinguishable from a real one and could fulfil a fake order |
 | Sending USDC from any wallet (refunds, "test" payments) | Irreversible; agents do not move funds |
+| Refunding a card payment (the merchant does it in the dashboard), or anything in the merchant's Stripe account | Money leaves the merchant's Stripe balance, and Stripe keeps its processing fee. A refund also made in the Stripe Dashboard while fianto is still sending one can refund the customer twice |
 
 ## Payer-facing wording
 
 - Never tell a payer "you were not charged" or "nothing was taken" from `closed`, `EXPIRED` or
   `FAILED`: USDC may have landed. Say "check your order status before paying again".
-- Refunds are sent by the merchant from their own wallet; fianto cannot refund.
+- Refunds are the merchant's decision (fianto also refunds a duplicate card charge in full by
+  itself). A crypto refund is sent by the merchant from their own wallet; a card refund is made in the dashboard and Stripe sends it back to the card ("approximately 5-10
+  business days later, depending upon the bank", Stripe).
 - Never tell a payer to revoke or close their shared USDC approval to stop one subscription: it
   affects every Subscriptions-program subscription on that wallet. They cancel that subscription
   (payer portal at fianto.xyz/my) or ask the shop.

@@ -3,7 +3,8 @@
 Live pages: https://docs.fianto.xyz/developers/webhooks/overview.md,
 https://docs.fianto.xyz/developers/webhooks/verify.md,
 https://docs.fianto.xyz/developers/webhooks/events.md (every payload in full),
-https://docs.fianto.xyz/developers/webhooks/retries-and-delivery.md
+https://docs.fianto.xyz/developers/webhooks/retries-and-delivery.md,
+https://docs.fianto.xyz/developers/card-payments.md (both rails, refund totals)
 
 ## Endpoint and the verification challenge
 
@@ -51,12 +52,14 @@ the SDK rejects >300 s skew by default (settable 1–3,600, never off). Keep the
 
 | Event | When |
 |---|---|
-| `checkout.session.completed` | Session's payment finalized while still `OPEN` (both modes) |
+| `checkout.session.completed` | Session's payment succeeded while still `OPEN` (both modes; crypto at finalized, a card once Stripe reports it paid) |
 | `checkout.session.expired` | Nobody paid before `expires_at` (sweep, or replaced by a new create) |
 | `checkout.session.canceled` | You or the payer cancelled; also when a subscription session's link went out of date. No order event |
-| `order.paid` | Order's payment finalized → **fulfil here**. Also for a late payment on an expired/cancelled session (unless a newer session exists) |
+| `order.paid` | Order's payment succeeded (crypto at finalized, a card once Stripe reports it paid) → **fulfil here**. Also for a late payment on an expired/cancelled session (unless a newer session exists) |
 | `order.expired` | With `checkout.session.expired` from the sweep. An `EXPIRED` order can still become `PAID` |
-| `order.duplicate_payment` | Another transfer with the session's reference arrived while the order was `PAID` or had another live payment. `data.duplicate` = `{ signature, amount }`. The USDC is in the merchant's wallet |
+| `order.duplicate_payment` | Crypto: another transfer with the session's reference arrived while the order was `PAID` or had another live payment; `data.duplicate` = `{ signature, amount }` and the USDC is in the merchant's wallet. Card: a card charge that cannot pay the checkout (for example on an order already paid) is refunded in full automatically; `data.duplicate` = `{ signature: null, amount, gateway: "stripe" }` |
+| `payment.refunded` | A payment's `refunded_amount` moved, on either rail (see Refund totals below) |
+| `payment.disputed` | A cardholder opened a dispute on a card payment, and each time its status changes |
 | `subscription.created` | Subscribe transaction finalized; `ACTIVE`, first period paid → grant access |
 | `subscription.renewed` | A renewal finalized; `PAST_DUE` → `ACTIVE` |
 | `subscription.payment_failed` | Every counted renewal failure; `data.failure = { reason, attempt_no, next_attempt_at }` |
@@ -64,11 +67,16 @@ the SDK rejects >300 s skew by default (settable 1–3,600, never off). Keep the
 | `subscription.cancel_scheduled` | Period-end cancel scheduled (`cancel_reason` `MERCHANT_CANCELED` / `PAYER_CANCELED`) |
 | `subscription.cancel_withdrawn` | Payer resumed; renewals continue |
 | `subscription.ended` | `ENDED`; `end_reason` `MERCHANT_CANCELED` / `PAYER_CANCELED` / `PAYMENT_FAILED` |
+| `invoice.issued` | A document (invoice or payment receipt) was issued |
+| `invoice.paid` | An invoice or payment request the merchant wrote is now paid |
+| `invoice.payment_recorded` | A transfer the merchant recorded was applied to an invoice or payment request |
+| `invoice.voided` | The merchant voided an open invoice or payment request |
+| `credit_note.issued` | A credit note was issued against an invoice |
 | `test.event` | You asked for it (API, CLI, dashboard). `data` has only a message |
 
-That is 14 types (+ `endpoint.verification`). There is **no** `payment.succeeded`,
-`payment.completed`, `charge.*` or `invoice.*`. Answer 2xx to types you don't recognise — more may be
-added.
+That is 21 types (+ `endpoint.verification`); the invoice payloads are on the live events page. There
+is **no** `payment.succeeded`, `payment.completed`, `payment.failed` or `charge.*`. Answer 2xx to types
+you don't recognise — more may be added.
 
 Payload rules:
 
@@ -78,22 +86,102 @@ Payload rules:
 - On the merchant's **Shop application** endpoint, `order_id` is fianto's: `shop_<uuid>` for a shop sale,
   `plink_<uuid>` for a payment-link sale; `metadata.source` says which (references/concepts.md).
 - Amounts in payloads (`amount`, `fee_amount`, `network_fee_amount`, `total_amount`, `period.amount_due`,
-  `period.fee_due`, `period.network_fee_due`, `duplicate.amount`) are **strings of USDC base units, 6 decimals**: `"25000000"` = 25 USDC. Compare
-  against your price with `usdc.toBaseUnits('25.00')` or format with `usdc.format(...)` — never floats.
-  `amount` = your price (what you receive), `fee_amount` = service fee, `network_fee_amount` = the flat
-  network fee (USDC), `total_amount` = `amount` + `fee_amount` + `network_fee_amount` = what the payer paid.
+  `period.fee_due`, `period.network_fee_due`, `duplicate.amount`, `refunded_amount`, `refund.amount`,
+  `refund.applied_amount`, `dispute.amount`) are **strings of base units of the record's `currency`, 6
+  decimals**: `"25000000"` = 25 USDC, or $25.00 when `currency` is `"USD"` (card). Compare against your
+  price with `usdc.toBaseUnits('25.00')` and show with `money.format(base, currency)` — never floats.
+  `amount` = your price, `fee_amount` = service fee, `network_fee_amount` = the flat network fee (USDC),
+  `total_amount` = `amount` + `fee_amount` + `network_fee_amount` = what the payer paid. On a card
+  payment both fees are `"0"` and `total_amount` = `amount`.
   `network_fee_amount` (and `period.network_fee_due`) is missing on events created before the fee
   existed (October 2026; on `order.*`, before one-time payments carried it): treat missing as `"0"`.
-- Statuses are UPPERCASE; `mode` is lowercase. Absent values are `null`, not missing keys.
+- **Card or crypto.** A payment says how it was paid: `gateway` `solana` | `stripe`, `method` `crypto` |
+  `card`. A card payment has `signature` null, `customer.wallet` null, fees `"0"` and `currency`
+  `"USD"`. Branch with `if (x.method === 'card') … else …`, never `=== 'crypto'`: events created before
+  card payments (November 2026) have no `gateway` / `method` keys, and they are crypto. An order's
+  `refund_status` / `refunded_amount` are missing on those older events too (read them as `"none"` /
+  `"0"`).
+- Statuses are UPPERCASE; `mode` and the refund/dispute words are lowercase. Absent values are `null`, not missing keys.
 - `customer.id` is `null` until a payment settles; on an expired order `customer.id` and
   `customer.wallet` are `null`.
 - Order objects (`order.*`), main fields: `object`, `id`, `order_id`, `checkout_session_id`, `status`, `amount`, `fee_amount`,
-  `network_fee_amount`, `total_amount`, `currency`, `customer { id, wallet, email, reference }`, `payment { id, signature }`,
+  `network_fee_amount`, `total_amount`, `currency`, `refund_status`, `refunded_amount`,
+  `customer { id, wallet, email, reference }`, `payment { id, signature, gateway, method }`,
   `metadata`, `created_at`, `paid_at`, `expired_at`.
 - Subscription objects (`subscription.*`), main fields: `object`, `id`, `status`, `order_id`, `price_id`, `plan_id`,
   `product_name`, amounts, `interval` (`MONTH` = 30 days / `YEAR` = 365 days), `period_hours`,
   `customer`, `current_period_start/end`, `cancel_at_period_end`, `cancel_at`, `cancel_reason`,
   `end_reason`, `payment`, `metadata`, plus `period` or `failure` on the events that carry them.
+
+## Refund totals: `payment.refunded`
+
+`data` = `{ payment, refund: { id, amount, applied_amount, status, gateway } }`; `refund` is never null.
+It fires whenever the payment's `refunded_amount` moves, on both rails, and only then.
+
+| `refund.status` | What happened | `refunded_amount` |
+|---|---|---|
+| `succeeded` | A refund succeeded | up by `applied_amount` |
+| `dispute_lost` | A card dispute was lost, or a lost dispute's amount went up | up by `applied_amount` |
+| `failed` | A refund that had succeeded failed later (a card one up to 30 days after) | down by `applied_amount` |
+| `reversed` | A lost dispute was won late, or its amount went down | down by `applied_amount` |
+
+`refund.id` is a card refund's `fian_ref_…`, a recorded crypto refund's id, or the dispute's
+`fian_dsp_…` (`dispute_lost`, `reversed`); `refund.gateway` is `stripe` or `solana`. A refund or a
+dispute never changes the payment's `status`: a refunded payment stays `SUCCEEDED`.
+
+Keep a total with `refundDelta(event.data)` (`@fianto/sdk/webhooks`, 0.7.0+): `+applied_amount` for
+`succeeded` / `dispute_lost`, `-applied_amount` for `failed` / `reversed`, as a `bigint`. Add it once per
+event id, in the same transaction as your own write:
+
+```ts
+import { createWebhookHandler } from '@fianto/sdk/handlers';
+import { refundDelta } from '@fianto/sdk/webhooks';
+
+// Your own storage: a stand-in so this example type-checks.
+declare const db: {
+  transaction: (fn: (tx: {
+    firstTime: (eventId: string) => Promise<boolean>;
+    addRefunded: (paymentId: string, delta: bigint) => Promise<void>;
+  }) => Promise<void>) => Promise<void>;
+};
+
+export const POST = createWebhookHandler({
+  onPaymentRefunded: async (event) => {
+    await db.transaction(async (tx) => {
+      if (!(await tx.firstTime(event.id))) return; // once per event id
+      await tx.addRefunded(event.data.payment.id, refundDelta(event.data)); // + or −
+    });
+  },
+});
+```
+
+- **The current figure is `GET /v1/payments/{id}`** (`fianto.payments.retrieve(id)`). Seed a running
+  total once from it (`refunded_amount`), then add each event's signed `applied_amount`, once per event
+  id. A seed is exact only when none of that payment's events was in flight while you read it, so
+  compare your total with `GET /v1/payments/{id}` to be sure. If your total differs from
+  `refunded_amount` while none of that payment's events is in flight, re-seed it from
+  `GET /v1/payments/{id}`.
+- **Sum by event id; never pair or dedupe by `refund.id`.** One card refund can be two `succeeded`
+  events with the same `refund.id`; count both.
+- **Never sum `refund.amount`.** On `succeeded` and `dispute_lost` it is the refund's or dispute's own
+  amount, which can be more than the figure moved. `applied_amount` is the move.
+- **Never undo a `dispute_lost` when its `reversed` arrives.** A refund that succeeds or fails while a
+  lost dispute already covers that money moves nothing and sends nothing; the dispute's later
+  `reversed` carries it, so a `reversed` need not equal the `dispute_lost`.
+- **Never line events up by `timestamp`.** It is when fianto wrote the event, before the change
+  committed, and events arrive late, twice or out of order.
+- `refundDelta` throws `AmountError` (`invalid_amount`) for an `applied_amount` that is not a positive
+  integer, and `RefundStatusError` (`unknown_refund_status`) for a status your SDK version does not
+  know: upgrade `@fianto/sdk`. Thrown from a callback, either answers 500, so fianto retries.
+
+## Disputes: `payment.disputed`
+
+`data` = `{ payment, dispute: { id, status, amount, due_by } }`, card payments only. Sent when a
+cardholder opens a dispute and each time `dispute.status` changes: `needs_response`, `under_review`,
+`won`, `lost`, `accepted` (the merchant accepted it, so it counts as lost) or `closed` (an inquiry
+closed without a chargeback, or prevented). Disputes are answered in the dashboard (no v1 endpoint).
+A lost dispute also sends `payment.refunded` (`dispute_lost`), and a late win `reversed`. While a
+dispute is open the payment cannot be refunded outside it.
 
 ## Delivery semantics
 
@@ -122,7 +210,7 @@ timestamp, answers `endpoint.verification`, and calls one callback per type.
 | `toleranceSeconds` | 300 (1–3,600) |
 | `network` | not checked. `'mainnet'` or `'devnet'`: an event from the other network (or none) → 400 `invalid_webhook`, reason `network_mismatch` |
 | `maxBodyBytes` | 1 MiB → larger bodies get 413 `{"error":"payload_too_large"}` |
-| `onCheckoutSessionCompleted`, `onCheckoutSessionExpired`, `onCheckoutSessionCanceled`, `onOrderPaid`, `onOrderExpired`, `onOrderDuplicatePayment`, `onSubscriptionCreated`, `onSubscriptionRenewed`, `onSubscriptionPaymentFailed`, `onSubscriptionPastDue`, `onSubscriptionCancelScheduled`, `onSubscriptionCancelWithdrawn`, `onSubscriptionEnded`, `onTestEvent` | One per type, typed `event` |
+| `onCheckoutSessionCompleted`, `onCheckoutSessionExpired`, `onCheckoutSessionCanceled`, `onOrderPaid`, `onOrderExpired`, `onOrderDuplicatePayment`, `onPaymentRefunded`, `onPaymentDisputed`, `onSubscriptionCreated`, `onSubscriptionRenewed`, `onSubscriptionPaymentFailed`, `onSubscriptionPastDue`, `onSubscriptionCancelScheduled`, `onSubscriptionCancelWithdrawn`, `onSubscriptionEnded`, `onInvoiceIssued`, `onInvoicePaid`, `onInvoicePaymentRecorded`, `onInvoiceVoided`, `onCreditNoteIssued`, `onTestEvent` | One per type, typed `event` (the payment, dispute and invoice callbacks need 0.7.0+) |
 | `onEvent` | After the type's callback, for every verified event except the challenge |
 | `onVerificationError(error)` | Why a request was refused (`error.reason`). Wire it: the response never says |
 | `onError(error, event)` | A callback threw → response is 500 so fianto retries |

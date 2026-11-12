@@ -110,8 +110,8 @@ await fianto.subscriptions.cancel(subscriptionId, { at: 'period_end' }); // or {
 
 **A merchant cancel is final and changes nothing on Solana.** It only stops fianto charging; it
 cannot be undone; the payer's on-chain subscription stays live; with `now` a renewal already in
-flight can still land. There is no refund API — refunds are sent manually from the merchant's
-wallet. The same wallet cannot re-subscribe to the same plan until the payer uses "Cancel on Solana"
+flight can still land. The v1 API has no refund endpoint: refund a crypto payer by sending USDC from
+your wallet yourself. The same wallet cannot re-subscribe to the same plan until the payer uses "Cancel on Solana"
 in the payer portal and waits for the on-chain end; fianto then closes the ended subscription itself.
 
 Payers can also cancel themselves (payer portal or another wallet app): ends at period end,

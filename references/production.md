@@ -1,7 +1,8 @@
 # Production: performance and reliability
 
 Live pages: https://docs.fianto.xyz/developers/webhooks/retries-and-delivery.md,
-`/developers/pagination-and-rate-limits.md`, `/developers/errors.md`, `/developers/idempotency.md`
+`/developers/pagination-and-rate-limits.md`, `/developers/errors.md`, `/developers/idempotency.md`,
+`/developers/card-payments.md`, `/merchants/needs-attention.md`
 
 The fianto facts behind each recommendation are cited inline; the recommendations themselves are
 standard engineering for those facts.
@@ -105,7 +106,11 @@ at request time.
   only as 500 `internal_error`, and a wrong webhook secret only ever answers 400.
 - Alert on: webhook 4xx/5xx rates, time since the last `order.paid`, reconcile finding events the
   webhook missed, the dashboard's **Needs attention** counts (past-due subscriptions, unmatched
-  transfers, failed payments whose funds landed).
+  transfers, failed payments whose funds landed; with cards also a Stripe connection to reconnect,
+  disputes needing a response, and card refunds or Stripe payouts that failed in the last 30 days).
+- If you keep a refund total: seed it once from `GET /v1/payments/{id}` (`refunded_amount`), add
+  `refundDelta` once per event id, and compare it with `GET /v1/payments/{id}`; on a difference while
+  none of that payment's events is in flight, re-seed it from `GET /v1/payments/{id}` (webhooks.md).
 - Keep server clocks in sync (NTP): >300 s skew rejects every delivery.
 
 ## Go-live checklist
@@ -118,4 +123,5 @@ at request time.
 - [ ] Prices decided server-side; cancel routes check ownership
 - [ ] `onError` / `onVerificationError` go to monitoring; reconcile job scheduled
 - [ ] Button page: same origin as `success_url`, COOP `same-origin-allow-popups` if COOP is set
-- [ ] Payer copy never says "not charged"; support path for refunds (from the merchant's wallet)
+- [ ] Payer copy never says "not charged"; support path for refunds (crypto: from the merchant's wallet; card: the dashboard)
+- [ ] Taking cards: tested on devnet with Stripe test keys; handlers branch `method === 'card'`, then `else`

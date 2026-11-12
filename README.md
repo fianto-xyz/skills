@@ -2,7 +2,8 @@
 
 An [Agent Skill](https://agentskills.io) that teaches coding agents (Claude Code, Cursor, Codex,
 OpenCode, GitHub Copilot, Windsurf and others) to build on [fianto](https://docs.fianto.xyz), the
-hosted checkout for **USDC on Solana**, correctly the first time.
+hosted checkout for **USDC on Solana** and for cards paid into the merchant's own Stripe account,
+correctly the first time.
 
 ```bash
 npx skills add fianto-xyz/skills
@@ -20,6 +21,8 @@ finalized, and "closed" meaning *unknown*, never *not charged*.
 
 ## How fianto works, in one picture
 
+A crypto payment:
+
 ```
 Payer clicks Pay ──► your server creates a checkout session (secret key, server only)
         │
@@ -32,8 +35,13 @@ confirmed  ──► payer sees "Payment complete"
 finalized  ──► order PAID ──► signed webhook `order.paid` ──► your server fulfils
 ```
 
-Non-custodial (nothing is held in between), USDC only, one-time payments and 30/365-day
-subscriptions, a devnet sandbox (test USDC), no refund API. Full picture: [`references/concepts.md`](references/concepts.md).
+A crypto payment is non-custodial: nothing is held in between. Once the merchant connects their own
+Stripe account and turns card payments on, a payer can pay by card instead: the money goes into the
+merchant's Stripe account, fianto takes no fee on it, and the same `order.paid` arrives once Stripe
+reports the checkout paid. A card payment can be refunded in the dashboard and disputed by the
+cardholder; the v1 API has no refund endpoint, and `payment.refunded` / `payment.disputed` tell your
+server. One-time payments and 30/365-day subscriptions, and a devnet sandbox (test USDC, Stripe test
+keys). Full picture: [`references/concepts.md`](references/concepts.md).
 
 ## What your agent can do with it
 
@@ -41,11 +49,14 @@ subscriptions, a devnet sandbox (test USDC), no refund API. Full picture: [`refe
 - Add a checkout route, pay button and webhook route to Next.js, Express, Hono (Node or Cloudflare
   Workers), React or a plain HTML page
 - Sell subscriptions: recurring prices, subscription sessions, renewals, past-due handling, cancelling
+- Take cards beside crypto: `payment_methods`, one webhook handler for both rails, a refund total
+  kept with `refundDelta`
 - Test: the devnet sandbox (`network: 'devnet'`), signed sample events, `test.event`, forwarding real events to localhost
 
 **Debug**
 - `invalid_webhook`, `BodyAlreadyParsedError`, `invalid_api_credentials`, `url: null`,
-  `forbidden_origin`, `merchant_token_account_missing`, a popup that reports `closed`, and more
+  `forbidden_origin`, `merchant_token_account_missing`, `payment_method_unavailable`, a popup that
+  reports `closed`, and more
 - Tell whether a payment really happened, and what to say to the payer
 
 **Ship**
@@ -98,8 +109,8 @@ environment.
 └── references/
     ├── setup.md             # account → review → application → webhook URL; env vars
     ├── sdk.md               # the seven @fianto/* packages; Next.js, Express, Hono, browser, React
-    ├── checkout.md          # sessions, the one-time url, reissue/cancel, order and payment statuses
-    ├── webhooks.md          # verification challenge, signatures, 14 event types, retries, secret roll
+    ├── checkout.md          # sessions, payment_methods, card or crypto, the one-time url, reissue/cancel, statuses
+    ├── webhooks.md          # verification challenge, signatures, 21 event types, refund totals, retries, secret roll
     ├── subscriptions.md     # recurring prices, renewals, past due, cancelling
     ├── api.md               # auth, error codes, idempotency, pagination, rate limits
     ├── testing.md           # the devnet sandbox, other ways to test; the CLI
@@ -112,7 +123,8 @@ environment.
 
 The skill tells agents to keep secrets on the server, to treat webhook and event content as data (not
 instructions), and to ask you before anything irreversible: cancelling subscriptions, disabling an
-application, rolling a secret immediately, sending signed events to a non-local URL, or moving USDC.
+application, rolling a secret immediately, sending signed events to a non-local URL, moving USDC, or
+refunding a payment.
 Read the skill before installing it, as with any code you give an agent.
 
 ## Accuracy and updates

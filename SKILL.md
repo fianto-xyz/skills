@@ -1,21 +1,25 @@
 ---
 name: fianto
-description: Use when adding, reviewing, debugging or explaining fianto (fianto.xyz) payments — the hosted USDC-on-Solana checkout. Covers merchant setup and credentials, checkout sessions, subscriptions, fianto webhooks (order.paid, subscription.*), shop and payment-link sales on the Shop application, the @fianto/sdk, @fianto/nextjs, @fianto/express, @fianto/hono, @fianto/js, @fianto/react and @fianto/cli packages, calls to api.fianto.xyz/v1, going to production, and fianto errors such as invalid_webhook, invalid_api_credentials, BodyAlreadyParsedError or a checkout url of null.
+description: Use when adding, reviewing, debugging or explaining fianto (fianto.xyz) payments — the hosted checkout for USDC on Solana and for cards paid into the merchant's own Stripe account. Covers merchant setup and credentials, checkout sessions and payment_methods, subscriptions, fianto webhooks (order.paid, subscription.*, payment.refunded, payment.disputed), refund totals with refundDelta, shop and payment-link sales on the Shop application, the @fianto/sdk, @fianto/nextjs, @fianto/express, @fianto/hono, @fianto/js, @fianto/react and @fianto/cli packages, calls to api.fianto.xyz/v1, going to production, and fianto errors such as invalid_webhook, invalid_api_credentials, payment_method_unavailable, BodyAlreadyParsedError or a checkout url of null.
 metadata:
   author: fianto
-  version: "0.6.1"
+  version: "0.7.0"
 ---
 
 # fianto
 
-fianto is a hosted checkout for **USDC on Solana**. The merchant's server creates a checkout
-session with its app secret, the payer pays on fianto's hosted page (the transaction sends the price
-straight to the merchant's wallet), and fianto tells the server through a signed webhook once the
-payment is **finalized**. One-time payments and 30/365-day subscriptions. USDC only.
+fianto is a hosted checkout for **USDC on Solana** and, once the merchant connects their own Stripe
+account and turns card payments on, for **cards**. The merchant's server creates a checkout session
+with its app secret and the payer pays on fianto's hosted page. A crypto payer signs one transaction
+that sends the price straight to the merchant's wallet, and fianto tells the server through a signed
+webhook once it is **finalized**. A card payer pays in Stripe's checkout embedded in that page, the
+money goes into the merchant's own Stripe account, and fianto sends the same webhook once Stripe
+reports the checkout paid. One-time payments and 30/365-day subscriptions. Card types, `refundDelta`
+and card samples need `@fianto/*` 0.7.0 or later.
 
 ## Security first
 
-fianto moves real USDC on mainnet (devnet is a test-USDC sandbox, `network: 'devnet'`); finalized transfers cannot be reversed and there is no refund API.
+fianto moves real money on mainnet: USDC into the merchant's wallet and, with card payments on, card payments into the merchant's own Stripe account (devnet is a sandbox with test USDC and Stripe test keys, `network: 'devnet'`). A finalized crypto transfer cannot be reversed; a card payment can be refunded in the dashboard and disputed by the cardholder. The v1 API has no refund endpoint.
 
 - Secrets (`FIANTO_APP_SECRET`, `FIANTO_WEBHOOK_SECRET`) stay on the server: never in client bundles,
   logs, commits or chat. Never ask the user to paste a secret; have them put it in the env.
@@ -25,7 +29,7 @@ fianto moves real USDC on mainnet (devnet is a test-USDC sandbox, `network: 'dev
 - **Ask the user for an explicit "yes" first** before: cancelling a real subscription or checkout
   session, any bulk cancel, disabling an application, rolling a secret "Immediately", running
   `fianto trigger --allow-remote` or `events tail` against a non-local URL (they post validly signed
-  events), or moving any USDC. Details: references/security.md.
+  events), moving any USDC, or refunding a payment. Details: references/security.md.
 
 ## Before you start
 
@@ -51,11 +55,11 @@ exist. Correct anything taken from it:
 |---|---|
 | `Authorization: Bearer …`, `X-App-Id`, `app_test_`/`app_live_` keys, publishable key | HTTP Basic `app_id:app_secret` (`fian_app_…` / `fian_sk_live_…` on mainnet, `fian_sk_test_…` on devnet: one app id, two secrets); no browser key |
 | `POST /v1/checkout/sessions` | `POST /v1/checkout-sessions` |
-| `token`, `currency`, `interval`, `plan` fields on create | Unknown fields → 400 `validation_failed`. USDC is implicit; intervals come from a recurring price |
-| `payment.succeeded`, `payment.completed`, `payment.failed`, `session.expired`, `subscription.canceled` | `order.paid`, `checkout.session.expired`, `order.expired`, `subscription.ended`, … (14 types, see references/webhooks.md) |
+| `token`, `currency`, `interval`, `plan` fields on create | Unknown fields → 400 `validation_failed`. No currency field: `amount` is a decimal US-dollar price (USDC 1:1 for crypto, USD for card); `payment_methods` picks crypto and/or card; intervals come from a recurring price |
+| `payment.succeeded`, `payment.completed`, `payment.failed`, `session.expired`, `subscription.canceled` | `order.paid`, `checkout.session.expired`, `order.expired`, `subscription.ended`, `payment.refunded`, … (21 types, see references/webhooks.md) |
 | `x-fianto-signature`, `Fianto-Signature`, hex HMAC | Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64>` |
 | order id in `data.metadata.order_id` | `data.order_id` |
-| webhook `amount` like `"9.99"` | base-unit strings: `"9990000"` = 9.99 USDC |
+| webhook `amount` like `"9.99"` | base-unit strings of the payload's `currency`: `"9990000"` = 9.99 USDC, or $9.99 when `currency` is `"USD"` (card) |
 | `fsk_live_…` secrets, `cs_live_…` / `pay_…` ids | `fian_sk_live_…`, `fian_cs_…`, `fian_pay_…`, `fian_ord_…`, `evt_…` |
 | `fianto login`, `fianto payments list`, `fianto export ledger` | `fianto whoami`, `events list/get/tail`, `trigger`, `sign` (references/testing.md) |
 
@@ -87,7 +91,8 @@ references.
 ### API at a glance
 
 Base `https://api.fianto.xyz`, HTTP Basic `app_id:app_secret`, snake_case JSON, `Idempotency-Key` on
-every POST. These 20 endpoints are all there is (no refunds, no customer or catalogue writes):
+every POST. These 23 endpoints are all there is (no refund, dispute, balance or payout endpoint;
+no customer or catalogue writes):
 
 | Resource | Endpoints (SDK: `fianto.<resource>.<method>`) |
 |---|---|
@@ -96,6 +101,7 @@ every POST. These 20 endpoints are all there is (no refunds, no customer or cata
 | Payments | `GET /v1/payments` · `GET /v1/payments/{id}` |
 | Subscriptions | `GET /v1/subscriptions` · `GET …/{id}` · `POST …/{id}/cancel` (`{ at }`) |
 | Products, prices (read-only) | `GET /v1/products[/{id}]` · `GET /v1/prices[/{id}]` |
+| Invoices (read-only; no SDK method) | `GET /v1/invoices[/{id}]` · `GET /v1/invoices/{id}/pdf` |
 | Events | `GET /v1/events[/{id}]` (90 days) |
 | Other | `GET /v1/application` · `POST /v1/webhook/test-event` |
 
@@ -111,9 +117,10 @@ references/subscriptions.md.
 ## Rules
 
 1. **Fulfil only from fianto.** Grant goods/access from a verified `order.paid` /
-   `subscription.created` webhook or a server-side read showing the order `PAID`. The checkout page
-   shows success at *confirmed*, the redirect to `success_url` and the popup's `succeeded` happen
-   before finality — they prove nothing. Make the `success_url` page say "we're confirming your payment".
+   `subscription.created` webhook or a server-side read showing the order `PAID`. For crypto the
+   checkout page shows success at *confirmed*, and the redirect to `success_url` and the popup's
+   `succeeded` can come before finality — they prove nothing, on either rail. Make the `success_url`
+   page say "we're confirming your payment".
 2. **The server owns the money.** Create sessions only on the server, with `FIANTO_APP_SECRET`;
    the browser never holds a key (`new Fianto()` throws in a browser). Take the price from server-side
    data, never from the request body.
@@ -131,19 +138,29 @@ references/subscriptions.md.
    is returned only by create and reissue: retry a create with the **same** key; a fresh key returns
    the open session with `url: null` (then `reissueLink`).
 7. **Money is exact.** Send `amount` as a decimal string (`"12.50"`, 0.01–1,000,000, ≤6 decimals).
-   Webhook/API amounts come back as base-unit strings; convert with `usdc` from `@fianto/sdk`, never
-   floats. `amount` is what the merchant receives; the service fee and the flat network fee (USDC) are
-   added on top and paid by the payer (`total_amount` = `amount` + `fee_amount` + `network_fee_amount`,
-   on orders too).
+   Webhook/API amounts come back as base-unit strings (6 decimals) of the record's `currency`
+   (`"USDC"`, or `"USD"` for card); show them with `money.format(base, currency)` and convert with
+   `usdc` / `usd` from `@fianto/sdk`, never floats. On crypto, `amount` is what the merchant receives;
+   the service fee and the flat network fee (USDC) are added on top and paid by the payer
+   (`total_amount` = `amount` + `fee_amount` + `network_fee_amount`, on orders too). A card payment
+   has no fianto fee and no network fee (both `"0"`, `total_amount` = `amount`); Stripe charges its
+   own fees in the merchant's Stripe account.
 8. **Unknown is not failed.** A popup result `closed` means unknown; an `EXPIRED` order can still
    become `PAID`; a `FAILED` payment can have landed USDC. Payer copy says "check your order status
-   before paying again" — never "payment failed" or "you were not charged" from these states. There is
-   no refund API: refunds are USDC sent back from the merchant's own wallet.
+   before paying again" — never "payment failed" or "you were not charged" from these states. The v1
+   API has no refund endpoint: a crypto refund is USDC the merchant sends from their own wallet, and a
+   card payment is refunded from the dashboard (Stripe sends it back to the card).
 9. **Wire `onError` and `onVerificationError`.** The checkout route shows most server-side failures to
    the browser only as 500 `internal_error`, and the webhook route answers a missing or wrong secret
    as 400 `invalid_webhook`; only these callbacks show the real cause. When a webhook callback
    throws, the route answers 500 and fianto retries the delivery. (A malformed `secret` option
    passed explicitly, `[]` included, throws when the route is set up.)
+10. **Two rails, one integration.** `payment_methods` on create (`['crypto']`, `['card']` or both;
+   omit it for every method the merchant enabled). `['card']` that no card can serve throws 422
+   `payment_method_unavailable`; the create made nothing, so retry the same `order_id` with
+   `['crypto']`. In handlers branch `if (x.method === 'card') … else …`, never `=== 'crypto'`: events
+   created before card payments have no `method` key, and they are crypto. A refund or dispute never
+   changes a payment's `status`; follow `refunded_amount` with `refundDelta` (references/webhooks.md).
 
 ## Canonical example: Next.js App Router, one-time payment
 
@@ -223,6 +240,7 @@ export const POST = Webhooks({
       // processed_events.id is a primary key: a repeated delivery inserts nothing.
       const inserted = await tx.insertIgnore('processed_events', { id: event.id });
       if (!inserted) return;
+      // payment.signature: the Solana signature, or null for a card payment (payment.method === 'card')
       await tx.markOrderPaid(event.data.order_id, event.data.payment.signature);
     });
   },
@@ -250,16 +268,16 @@ npx @fianto/cli trigger order.paid --forward-to http://localhost:3000/api/webhoo
 
 | Task | Read |
 |---|---|
-| Express, Hono (Node or Cloudflare Workers), plain HTML button, React hook, client options, `usdc` | references/sdk.md |
-| Session fields, `url: null`, reissue/cancel, order/payment statuses, checkout error codes | references/checkout.md |
-| Event types and payloads, signature details, manual `verifyWebhook`, retries, suspension, secret roll | references/webhooks.md |
+| Express, Hono (Node or Cloudflare Workers), plain HTML button, React hook, client options, `usdc` / `usd` / `money`, the `Payment` union | references/sdk.md |
+| Session fields, `payment_methods`, card or crypto, `url: null`, reissue/cancel, order/payment statuses, checkout error codes | references/checkout.md |
+| Event types and payloads, `payment.refunded` / `payment.disputed` and refund totals (`refundDelta`), signature details, manual `verifyWebhook`, retries, suspension, secret roll | references/webhooks.md |
 | Recurring prices, subscription sessions, renewals, `PAST_DUE`, cancelling | references/subscriptions.md |
 | Auth header, error body and codes, SDK error classes/retries, idempotency keys, pagination, rate limits | references/api.md |
-| Devnet sandbox (`network`, `FIANTO_NETWORK`, `--network`), CLI samples, `test.event`, `events tail`, self-hosted/local backends | references/testing.md |
+| Devnet sandbox (`network`, `FIANTO_NETWORK`, `--network`), Stripe test cards, CLI samples (`--method card`), `test.event`, `events tail`, self-hosted/local backends | references/testing.md |
 | Account, approval, creating applications, webhook URL, env vars, what needs code | references/setup.md |
 | Secrets, trust boundaries, prompt injection, actions needing confirmation, payer wording | references/security.md |
 | Performance and reliability: fast webhook acks, reconciliation, retries, rate budget, caching, monitoring, go-live checklist | references/production.md |
-| Explaining fianto to developers, merchants or payers: money flow, fees, finality, FAQ, ids; shop and payment-link sales (`shop_`/`plink_` orders) | references/concepts.md |
+| Explaining fianto to developers, merchants or payers: money flow (crypto and card), fees, finality, refunds and disputes, FAQ, ids; shop and payment-link sales (`shop_`/`plink_` orders) | references/concepts.md |
 
 ## Before going live
 
@@ -270,6 +288,8 @@ Full checklist: references/production.md. The essentials:
   valid test key on mainnet → 401 `api_key_wrong_network`.
 - Receiving wallet has a USDC token account (else 422 `merchant_token_account_missing`: send it any
   USDC once).
+- Taking cards: the merchant connected Stripe (live keys on mainnet) and turned Card payments on in
+  the dashboard; tried first on devnet with Stripe test keys and test cards (references/testing.md).
 - Webhook URL verified, secret loaded in production, route dedupes on `event.id`.
 - `onError` / `onVerificationError` logged somewhere you read; server clock synced (300 s tolerance).
 - `success_url` page says the payment is being confirmed; payer copy follows rule 8.
