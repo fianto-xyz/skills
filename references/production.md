@@ -82,9 +82,9 @@ subscriptions or customers, the dashboard's Export button on each of those lists
 
 ## Caching the catalogue
 
-Prices are **never edited** (only added or archived), so `fianto.prices.retrieve(id)` for a given id
-can be cached for a long time; re-check its `status` (`ACTIVE` / `ARCHIVED`) when it matters, since an
-archived price or product makes session creation fail (`price_archived`, `product_archived`). Product names and descriptions can be edited, so cache products
+Prices are **never edited** (only added or ended), so `fianto.prices.retrieve(id)` for a given id
+can be cached for a long time; re-check its `status` (`ACTIVE` / `ENDED`) when it matters, since an
+ended price or product makes session creation fail (`price_ended`, `product_ended`). Product names and descriptions can be edited, so cache products
 briefly. Most integrations keep price ids in config (`FIANTO_PRICE_PRO`) and never need to list them
 at request time.
 
@@ -102,8 +102,8 @@ at request time.
   support@fianto.xyz. With raw HTTP (not the SDK) you can send your own `X-Request-Id` (8–64 of
   `[A-Za-z0-9_-]`) and fianto keeps it, joining your logs with fianto's.
 - Wire `onError` (checkout route) and `onVerificationError` / `onError` (webhook route) to your error
-  tracker: the browser sees most server-side failures (401, 403, 5xx, `merchant_token_account_missing`)
-  only as 500 `internal_error`, and a wrong webhook secret only ever answers 400.
+  tracker: the browser sees most server-side failures (401, 403, most 5xx) only as 500
+  `internal_error`, and a wrong webhook secret only ever answers 400.
 - Alert on: webhook 4xx/5xx rates, time since the last `order.paid`, reconcile finding events the
   webhook missed, the dashboard's **Needs attention** counts (past-due subscriptions, unmatched
   transfers, failed payments whose funds landed; with cards also a Stripe connection to reconnect,

@@ -133,13 +133,17 @@ Same `order_id` with an open session and the same terms → reissues its link; d
 `order_session_mismatch` (also a switch of `payment_methods` to or from `['card']`, with
 `fields: ['payment_methods']`).
 
-Errors reach the browser as `{ error: { code, message } }` only for an allowlist (`payment_in_progress`,
-`order_already_paid`, `checkout_unavailable`, `rate_limited`, `session_not_reissuable`,
-`subscription_preparing`, `plan_limit_reached`, `order_session_mismatch`, `payment_method_unavailable`
-as "Card payment is not available for this checkout.", and param validation codes).
-Everything else — 401 (wrong keys, or an account not approved and active), any 403, 5xx,
-`merchant_token_account_missing` —
-reaches the browser as 500 `internal_error`; only `onError` shows the real cause.
+Errors reach the browser as `{ error: { code, message } }`, each with the SDK's own message, only for
+an allowlist: `payment_in_progress`, `order_already_paid`, `checkout_unavailable`, `order_id_in_use`,
+`rate_limited`, `session_not_reissuable`, `plan_limit_reached`, `order_session_mismatch`,
+`merchant_token_account_missing`, `payment_method_unavailable` ("Card payment is not available for
+this checkout."), the 503 answers `checkout_busy`, `service_busy` and `subscriptions_paused` (with
+`Retry-After`), and the validation codes for your own params (`validation_failed`, `url_insecure`,
+`amount_or_price_required`, `amount_out_of_range`, `amount_not_allowed`, `expires_at_out_of_range`,
+`mode_not_supported`, `price_id_required`, `price_not_found`, `price_ended`, `product_ended`,
+`price_not_recurring`, `price_type_mismatch`). Everything else — 401 (wrong keys, or an account not
+approved and active), any 403, any other 5xx — reaches the browser as 500 `internal_error`; only
+`onError` shows the real cause.
 
 ## Next.js (App Router)
 

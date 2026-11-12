@@ -194,7 +194,7 @@ try {
 | 400 `validation_failed` `field: "amount"` | Not a decimal string with ≤6 decimals |
 | 400 `url_insecure` | An `http` success/cancel URL → use `https` |
 | 400 `expires_at_out_of_range` | Not 5 min–24 h away |
-| `price_not_found` / `price_archived` / `product_archived` / `price_type_mismatch` | `price_id` is not an active one-time price on an active product |
+| `price_not_found` / `price_ended` / `product_ended` / `price_type_mismatch` | `price_id` is not an active one-time price on an active product |
 | 409 `order_already_paid` | This `order_id` is paid → new `order_id` to charge again |
 | 422 `merchant_token_account_missing` | Receiving wallet has no USDC token account |
 | 422 `payment_method_unavailable` | `payment_methods: ["card"]` and no card can serve this checkout → retry the same `order_id` with `["crypto"]` (see Card or crypto) |
