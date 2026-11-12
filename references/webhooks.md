@@ -188,7 +188,8 @@ export const POST = createWebhookHandler({
 cardholder opens a dispute and each time `dispute.status` changes: `needs_response`, `under_review`,
 `won`, `lost`, `accepted` (the merchant accepted it, so it counts as lost) or `closed` (an inquiry
 closed without a chargeback, or prevented). Disputes are answered in the dashboard (no v1 endpoint).
-A lost dispute also sends `payment.refunded` (`dispute_lost`), and a late win `reversed`. While a
+When it moves `refunded_amount`, a lost dispute also sends `payment.refunded` (`dispute_lost`), and a
+late win `reversed`. While a
 dispute is open the payment cannot be refunded outside it.
 
 ## Delivery semantics

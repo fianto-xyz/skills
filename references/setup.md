@@ -60,7 +60,10 @@ API keys answer 401. Decision emails are best effort; the setup page is the trut
   active, 100 total.
 - **Products and prices** (only for `price_id` sessions and subscriptions): Products → New product.
   Billing "One-time", "Monthly (every 30 days)" or "Yearly (every 365 days)". Prices are never
-  edited: add a new one and archive the old. Copy the `fian_price_…` Public ID. Limits: 20 active
+  edited: to change one, add a new price for new buyers and keep the old one active while its
+  subscribers should keep paying. Ending a recurring price (**End plan**; **End product** ends every
+  price on the product) cancels each of its active subscribers at the end of their paid period and cannot be
+  undone: do it only to stop those subscriptions (subscriptions.md). Copy the `fian_price_…` Public ID. Limits: 20 active
   prices per product, 200 prices per product, 1,000 products (nothing is ever deleted).
 - **Webhook URL**: after the webhook route is deployed, Developers → application → Manage webhook →
   enter the `https` URL, password and code → Save and verify. Then "Reveal signing secret" →

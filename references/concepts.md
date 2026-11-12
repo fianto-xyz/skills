@@ -65,8 +65,9 @@ Then:
   paid: no `PROCESSING` or `CONFIRMED` step. The order becomes `PAID` and `order.paid` is sent at
   that moment.
 - **Not final.** The merchant can refund it from the dashboard, and the cardholder can dispute it with
-  their bank. Neither changes the payment's `status`: a refund, or a lost dispute, raises its
-  `refunded_amount` (and `refund_status`) and sends `payment.refunded`; a dispute sends
+  their bank. Neither changes the payment's `status`: a refund that succeeds, or a lost dispute,
+  counts in its `refunded_amount` (and `refund_status`), and `payment.refunded` is sent only when that
+  figure moves; a dispute sends
   `payment.disputed` when it opens and each time its status changes.
 - Stripe's minimum depends on the merchant's Stripe settlement currency, so a $0.50 card charge can
   still be refused.
@@ -159,7 +160,7 @@ A handler on the merchant's own application never receives them. Payment links s
 | "The payer saw success but my order isn't paid" | On crypto, normal for a few moments: success shows at confirmed, `order.paid` comes at finalized. If it stays pending, check the webhook URL is verified and read the order with `retrieveByOrderId` |
 | "The popup closed — did they pay?" | Unknown. Check the order; never tell them they weren't charged |
 | "Can I refund through fianto?" | Not through the API. Crypto: send USDC from the merchant wallet to the payer's wallet. Card: the merchant refunds from the payment's page in the dashboard (password step); Stripe sends it back to the card, and the customer sees it "approximately 5-10 business days later, depending upon the bank" (Stripe). Stripe's processing fees are not returned |
-| "Can a card payment be disputed?" | Yes: the cardholder disputes it with their bank, and the merchant answers or accepts it on the dashboard's Disputes page. `payment.disputed` tells your server; a lost dispute raises `refunded_amount` (`payment.refunded`, `dispute_lost`). While a dispute is open the payment cannot be refunded outside it |
+| "Can a card payment be disputed?" | Yes: the cardholder disputes it with their bank, and the merchant answers or accepts it on the dashboard's Disputes page. `payment.disputed` tells your server; a lost dispute counts in `refunded_amount` and, when it moves that figure, sends `payment.refunded` (`dispute_lost`). While a dispute is open the payment cannot be refunded outside it |
 | "Why is the payer charged more than my price?" | On crypto: the service fee is added on top (when above zero), and so is a flat network fee in USDC (currently 0.01 USDC): on every one-time payment since 2026-10-29 and on every subscription charge whose plan carries one, the first included; fianto pays the Solana network fee and account deposits |
 | "Can I change a subscriber's price?" | No; add a new price for new subscribers. Existing ones keep their terms |
 | "The payer paid twice" | `order.duplicate_payment`. Crypto: the USDC is in the merchant's wallet — refund by hand. Card: fianto refunds the duplicate charge in full automatically (`duplicate.gateway: "stripe"`) |
