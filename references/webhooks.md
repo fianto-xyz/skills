@@ -61,8 +61,8 @@ secret. A merchant not approved yet cannot set one, so devnet delivers no webhoo
 | `order.duplicate_payment` | Crypto: another transfer with the session's reference arrived while the order was `PAID` or had another live payment; `data.duplicate` = `{ signature, amount }` and the USDC is in the merchant's wallet. Card: a card charge that cannot pay the checkout (for example on an order already paid) is refunded in full automatically; `data.duplicate` = `{ signature: null, amount, gateway: "stripe" }` |
 | `payment.refunded` | A payment's `refunded_amount` moved, on either rail (see Refund totals below) |
 | `payment.disputed` | A cardholder opened a dispute on a card payment, and each time its status changes |
-| `subscription.created` | Subscribe transaction finalized; `ACTIVE`, first period paid → grant access |
-| `subscription.renewed` | A renewal finalized; `PAST_DUE` → `ACTIVE` |
+| `subscription.created` | First period paid (crypto: subscribe transaction finalized; card: the first charge paid); `ACTIVE` → grant access |
+| `subscription.renewed` | A renewal succeeded (crypto: finalized); `PAST_DUE` → `ACTIVE` |
 | `subscription.payment_failed` | Every counted renewal failure; `data.failure = { reason, attempt_no, next_attempt_at }` |
 | `subscription.past_due` | First counted failure of an `ACTIVE` subscription (sent once, with `payment_failed`) |
 | `subscription.cancel_scheduled` | Period-end cancel scheduled (`cancel_reason` `MERCHANT_CANCELED` / `PAYER_CANCELED`) |
@@ -112,7 +112,15 @@ Payload rules:
 - Subscription objects (`subscription.*`), main fields: `object`, `id`, `status`, `order_id`, `price_id`, `plan_id`,
   `product_name`, amounts, `interval` (`MONTH` = 30 days / `YEAR` = 365 days), `period_hours`,
   `customer`, `current_period_start/end`, `cancel_at_period_end`, `cancel_at`, `cancel_reason`,
-  `end_reason`, `payment`, `metadata`, plus `period` or `failure` on the events that carry them.
+  `end_reason`, `payment`, `metadata`, `gateway`, `method`, `card`, plus `period` or `failure` on the
+  events that carry them.
+- **Card subscriptions** send the same `subscription.*` events with `method: "card"`, `gateway:
+  "stripe"`, `card` (`{ brand, last4 }`, the newest saved card, either half can be null),
+  `currency: "USD"`, fees `"0"`, `plan_id` null and `customer.wallet` null; a charge's
+  `payment.signature` is null. `failure.reason` can also be `CARD_DECLINED`, `CARD_EXPIRED`,
+  `CARD_UNUSABLE`, `AUTHENTICATION_REQUIRED`, `GATEWAY_ERROR` or `GATEWAY_UNAVAILABLE`. A
+  subscription event created before card subscriptions has no `gateway` / `method` / `card` keys; it
+  is crypto. Branch `data.method === 'card'`, then `else`.
 
 ## Refund totals: `payment.refunded`
 

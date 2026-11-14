@@ -13,7 +13,7 @@ SDK: `fianto.checkoutSessions.create(params, { idempotencyKey? })`.
 | `mode` | `payment` (here) or `subscription` (see subscriptions.md). Required |
 | `order_id` | Your own id, up to 128 chars. Required |
 | `price_id` | An active ONE-TIME price on an active product (`fian_price_…`). Send this **or** `amount` |
-| `amount` + `description` | Decimal USDC **string**, `"0.01"` to `"1000000"`, max 6 decimals (`"12.50"`). `description` (≤1,000 chars) is required with `amount`. A card is offered only for whole cents from 0.50 to 999,999.99 |
+| `amount` + `description` | Decimal USDC **string**, `"0.01"` to `"1000000"`, max 6 decimals (`"12.50"`). `description` (≤1,000 chars) is required with `amount`. A card is offered only for whole cents from 1.00 to 999,999.99 |
 | `success_url`, `cancel_url` | `https` only, ≤2,048 chars. Required |
 | `ui_mode` | `redirect` (default) or `popup` |
 | `expires_at` | 5 minutes to 24 hours from now. Default 30 minutes |
@@ -158,14 +158,14 @@ try {
 - **422 `payment_method_unavailable`** (`field: "payment_methods"`, extra body key `method: "card"`,
   SDK `err.method`): `["card"]` and no card can serve this checkout. For example Stripe is not
   connected or needs attention, card payments are off, the card feature is off, the merchant is
-  suspended, the amount is not whole cents or is outside $0.50–$999,999.99, the session cannot stay
-  open the 31 minutes a Stripe checkout needs, or the session is not a one-time payment
-  (card subscriptions are not available yet). The refused
+  suspended, the amount is not whole cents or is outside $1.00–$999,999.99, the session cannot stay
+  open the 31 minutes a Stripe checkout needs, or the session is a subscription while card
+  subscriptions are off (subscriptions.md). The refused
   create makes nothing (no session, no order): retry the same `order_id` with `["crypto"]`.
   `["crypto", "card"]`, or no `payment_methods`, is never refused for card. To tell the payer, "Card
   payment is not available for this checkout." is enough.
 - $999,999.99 is fianto's own card limit. Stripe's minimum depends on the merchant's settlement
-  currency, so a $0.50 card charge can still be refused.
+  currency, so a $1.00 card charge can still be refused.
 - **To change the methods of an existing order, use a new `order_id`.** The SDK route helpers answer
   a switch to or from `['card']` with 409 `order_session_mismatch`, but an open session does not
   echo its `payment_methods`, so `['crypto']` vs `['crypto', 'card']` cannot be told apart.
