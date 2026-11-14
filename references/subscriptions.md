@@ -7,8 +7,9 @@ https://docs.fianto.xyz/concepts/subscriptions-program.md
 
 A subscription charges one payer wallet the same USDC price every **30 days** (`MONTH`) or **365
 days** (`YEAR`) — counted in days, not calendar months, and there are no other intervals. It runs on the Solana
-Subscriptions program (`De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44`). Subscriptions need the API:
-the dashboard alone cannot sell them.
+Subscriptions program (`De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44`). Without code, a merchant sells
+a recurring price through a payment link or a shop (concepts.md): each opens a subscription checkout.
+From your own site or app, subscriptions need the API (this page).
 
 **Subscriptions are paid in USDC only.** Card subscriptions are not available yet: a subscription session
 offers no card, and one created with `payment_methods: ["card"]` is refused with 422
