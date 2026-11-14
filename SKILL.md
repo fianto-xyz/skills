@@ -283,8 +283,9 @@ npx @fianto/cli trigger order.paid --forward-to http://localhost:3000/api/webhoo
 
 Full checklist: references/production.md. The essentials:
 
-- Merchant account approved: applications (and so keys) exist only after approval, and keys answer
-  401 `invalid_api_credentials` whenever the account is not approved and active. A valid live key on devnet or a
+- Merchant account approved: live keys exist only after approval, and on mainnet every key answers
+  401 `invalid_api_credentials` whenever the account is not approved and active (before approval, test keys
+  work on part of devnet; 403 `merchant_not_approved` elsewhere: references/testing.md). A valid live key on devnet or a
   valid test key on mainnet → 401 `api_key_wrong_network`.
 - Receiving wallet has a USDC token account (else 422 `merchant_token_account_missing`: send it any
   USDC once).

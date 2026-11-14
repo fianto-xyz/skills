@@ -48,20 +48,21 @@ exists only once the code is entered. Code emails are rate-limited and not guara
 | `APPROVED` | Can create applications, products and take payments |
 | `REJECTED` | Final; write to support@fianto.xyz if it is a mistake |
 
-Until approval the dashboard refuses data, applications and products (`merchant_not_approved`), and
-API keys answer 401. Decision emails are best effort; the setup page is the truth.
+Until approval the dashboard (Live mode) refuses data and products (`merchant_not_approved`) and has no live keys:
+on mainnet every key answers 401. In Test mode the merchant can already create test keys and try devnet, on part
+of the API (testing.md). Decision emails are best effort; the setup page is the truth.
 
 ## 4. Before the first sale
 
 - The receiving wallet needs a **USDC token account**: send it any amount of USDC once, or creating a
   checkout fails with 422 `merchant_token_account_missing`.
-- **Create an application** (Developers → New application; password + 2FA code). Copy the app id
+- **Create an application** (Developers → New API key; password + 2FA code). Copy the app id
   (`fian_app_…`) and secret (`fian_sk_live_…`) straight away — the secret is shown once. Limits: 10
   active, 100 total.
 - **Products and prices** (only for `price_id` sessions and subscriptions): Products → New product.
   Billing "One-time", "Monthly (every 30 days)" or "Yearly (every 365 days)". Prices are never
   edited: to change one, add a new price for new buyers and keep the old one active while its
-  subscribers should keep paying. Ending a recurring price (**End plan**; **End product** ends every
+  subscribers should keep paying. Ending a recurring price (**End price**; **End product** ends every
   price on the product) cancels each of its active subscribers at the end of their paid period and cannot be
   undone: do it only to stop those subscriptions (subscriptions.md). Copy the `fian_price_…` Public ID. Limits: 20 active
   prices per product, 200 prices per product, 1,000 products (nothing is ever deleted).

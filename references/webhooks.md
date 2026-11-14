@@ -48,7 +48,8 @@ the SDK rejects >300 s skew by default (settable 1–3,600, never off). Keep the
 ```
 
 `GET /v1/events[/{id}]` returns the same envelope plus `object: "event"`. `network` is `"mainnet"` or
-`"devnet"`. The devnet endpoint is set separately (dashboard, Devnet selected) and has its own signing secret.
+`"devnet"`. The devnet endpoint is set separately (dashboard, **Test mode** in the **Mode** picker) and has its own signing
+secret. A merchant not approved yet cannot set one, so devnet delivers no webhooks before approval.
 
 | Event | When |
 |---|---|

@@ -10,6 +10,10 @@ days** (`YEAR`) — counted in days, not calendar months, and there are no other
 Subscriptions program (`De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44`). Subscriptions need the API:
 the dashboard alone cannot sell them.
 
+**Subscriptions are paid in USDC only.** Card subscriptions are not available yet: a subscription session
+offers no card, and one created with `payment_methods: ["card"]` is refused with 422
+`payment_method_unavailable` (checkout.md). Never tell an integrator a payer can subscribe by card.
+
 ## 1. Recurring price (dashboard only)
 
 Create a product and a recurring price in the dashboard; copy its `fian_price_…` id (e.g. into
@@ -19,7 +23,7 @@ Create a product and a recurring price in the dashboard; copy its `fian_price_�
 **Changing a price: add, don't end.** Prices are never edited. To charge a different amount, add a
 new price and use it for new buyers. Keep the old price active for as long as its existing subscribers
 should keep paying: adding a new price does not change what they pay. Ending a recurring price
-(**End plan** on a recurring price in the dashboard, **End price** on a one-time one; **End product**
+(**End price** in the dashboard, on a recurring or a one-time price; **End product**
 ends every price on the product) **cancels each of its active subscribers at the end of the period
 they have paid for** (one `subscription.cancel_scheduled` each, `MERCHANT_CANCELED`), and it cannot be
 undone. Ending the old price is not part of a price change: end it only when you mean to stop those

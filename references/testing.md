@@ -9,17 +9,37 @@ test USDC on Solana devnet. Pick it with `new Fianto({ network: 'devnet' })` or 
 included). Needs an SDK/CLI release that has `network`; default the key's network (0.6.0+), else `mainnet`; anything else throws / exits 2.
 
 - Base URL `https://devnet-api.fianto.xyz` (`DEVNET_BASE_URL`); an explicit `baseUrl` / `FIANTO_BASE_URL` wins.
-- **Approval is required on both networks** (decided on mainnet); applications are created on mainnet; on devnet
-  create the test key (dashboard, Devnet selected → Developers → the API key → "Create test key"; shown once). Rolling one network's secret never touches the other.
-- Served on devnet: v1 API, hosted checkout (one-time + subscriptions), webhooks, dashboard Developers,
-  Products, Orders, Payments, Customers, Subscriptions. **Not** on devnet: shops, payment links, coupons,
-  reports/exports, payer portal, admin.
-- Webhooks: set the devnet URL in the dashboard with the network picker on Devnet; it has its own signing
+- **Keys and approval.** Approval is decided on mainnet. Live keys exist only once the merchant is approved
+  (with two-factor sign-in on). After approval: create, rename and disable keys in **Live mode**, then add the
+  test secret in **Test mode** (sidebar **Mode** picker → "Test mode" → Developers → the API key → "Create test key";
+  shown once). Before approval (`SETUP`, `IN_REVIEW`, `CHANGES_REQUESTED`): in Test mode, Developers → **New API
+  key** creates a key whose only secret is a test key (password, plus the two-factor code only when it is on);
+  its live secret comes after approval ("Create live key", Live mode). Rolling one network's secret never touches
+  the other. A `REJECTED` merchant cannot use devnet (401 `invalid_api_credentials`).
+- **Devnet before approval.** A test key works on checkout sessions (create, retrieve, cancel, reissue the link),
+  products, prices, orders (incl. `lookup`), payments and subscriptions (list, retrieve, cancel), with test data.
+  `GET /v1/application` (so `fianto.application.retrieve()` and `fianto whoami`), `GET /v1/events[/{id}]` and
+  `POST /v1/webhook/test-event` answer 403 `merchant_not_approved` until approval. Until then:
+  - a checkout session needs a **test wallet** (dashboard, Test mode; the New payment link form asks for one):
+    without it `POST /v1/checkout-sessions` is 409 `checkout_wallet_required` and opens nothing;
+  - `success_url` / `cancel_url` are stored but not used: the payer stays on fianto's page (no Continue button,
+    a cancel opens nothing, a popup posts no `fianto.checkout` message). Once approved, the URLs are used;
+  - no webhook URL can be set, so no webhook is delivered: read the session or its order instead;
+  - at most 5 new subscription plans per merchant in 24 h (all not-yet-approved merchants share 200), else 429
+    `plan_limit_reached`;
+  - payment links work once a test wallet is set (else 409 `payment_link_wallet_required` in the dashboard), but
+    cannot send payers to the merchant's site after payment.
+
+  On mainnet nothing changes: any key of a merchant not approved (a test key too) → 401 `invalid_api_credentials`.
+- Served on devnet: v1 API (except invoices: 404), hosted checkout (one-time + subscriptions), payment links,
+  webhooks, dashboard Developers, Products, Checkouts, Payments, Customers, Subscriptions. **Not**
+  on devnet: shops, coupons, invoices, Overview/reports/exports, payer portal, admin.
+- Webhooks: set the devnet URL in the dashboard in **Test mode** (sidebar **Mode** picker); it has its own signing
   secret. Every event and every v1 object carries `network: "mainnet" | "devnet"`. Pass `{ network }` to
   `verifyWebhook` / `createWebhookHandler` to refuse the other network (`network_mismatch`; an event with no
   `network` fails too). `fianto trigger` samples carry the CLI's network (`--network`, else `FIANTO_NETWORK`, else
   `mainnet`) and `events tail` forwards each event's `network` as the API returned it.
-- Devnet charges no platform fee and no USDC network fee; fianto pays the Solana transaction fees and rent, as on mainnet. No email. Checkout shows a "Devnet" badge
+- Devnet charges no platform fee and no USDC network fee; fianto pays the Solana transaction fees and rent, as on mainnet. No email. Checkout shows a "Test mode" badge
   and a "Get test USDC" faucet link (https://faucet.circle.com/); explorer links carry `?cluster=devnet`.
 - The receiving wallet needs a devnet USDC token account too (test USDC is its own token): until it gets
   any test USDC once, creating a devnet checkout fails with 422 `merchant_token_account_missing`.

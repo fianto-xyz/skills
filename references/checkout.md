@@ -159,7 +159,8 @@ try {
   SDK `err.method`): `["card"]` and no card can serve this checkout. For example Stripe is not
   connected or needs attention, card payments are off, the card feature is off, the merchant is
   suspended, the amount is not whole cents or is outside $0.50–$999,999.99, the session cannot stay
-  open the 31 minutes a Stripe checkout needs, or the session is not a one-time payment. The refused
+  open the 31 minutes a Stripe checkout needs, or the session is not a one-time payment
+  (card subscriptions are not available yet). The refused
   create makes nothing (no session, no order): retry the same `order_id` with `["crypto"]`.
   `["crypto", "card"]`, or no `payment_methods`, is never refused for card. To tell the payer, "Card
   payment is not available for this checkout." is enough.

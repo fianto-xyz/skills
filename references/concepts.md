@@ -118,12 +118,12 @@ merchant's Stripe account.
 A merchant can also sell from the dashboard, with no integration:
 
 - a **shop**, a page of their own at `https://<name>.fianto.xyz`;
-- **payment links**, made under **Payments → Payment links**: a reusable link
+- **payment links**, made under **Tools → Payment links**: a reusable link
   `https://checkout.fianto.xyz/l/<16 characters>` that sells one catalog price (one-time or recurring).
 
 Both are dashboard-only: no v1 endpoint, SDK call or API key creates, lists or reads them. Their checkout
-sessions belong to the merchant's **"Shop" application**, made by the first shop or the first Pay on a payment
-link. It has no secret, so v1 never returns these sales; they reach code only through that application's
+sessions belong to the merchant's **"Shop" application**, made by the first shop or the first checkout a payment
+link opens (opening an open link starts its checkout at once). It has no secret, so v1 never returns these sales; they reach code only through that application's
 webhook URL (settable in Developers), with the usual event types. Tell them apart:
 
 | Sale | `order_id` | `metadata` |
@@ -140,8 +140,9 @@ A handler on the merchant's own application never receives them. Payment links s
 - **No refund endpoint in the v1 API** (nor for disputes, balances or payouts). A crypto refund is USDC
   the merchant sends from their own wallet; a card payment is refunded from the dashboard, and Stripe
   sends it back to the card.
-- **Test keys are per network.** Devnet is a sandbox with test USDC and its own secret `fian_sk_test_…` (same app id; created on the dashboard with Devnet selected). A valid live key on devnet or a valid test key on mainnet → 401 `api_key_wrong_network` (a fabricated or revoked key → `invalid_api_credentials`). With a test key and no `network` / `FIANTO_NETWORK` set, the SDK/CLI infer devnet (0.6.0+); older SDKs need `network: 'devnet'` / `FIANTO_NETWORK=devnet`. Other testing: signed samples, `test.event`, self-hosted/local backends.
-- Not usable before review: every merchant account is approved by an admin first.
+- **Test keys are per network.** Devnet is a sandbox with test USDC and its own secret `fian_sk_test_…` (same app id; created on the dashboard in Test mode). A valid live key on devnet or a valid test key on mainnet → 401 `api_key_wrong_network` (a fabricated or revoked key → `invalid_api_credentials`). With a test key and no `network` / `FIANTO_NETWORK` set, the SDK/CLI infer devnet (0.6.0+); older SDKs need `network: 'devnet'` / `FIANTO_NETWORK=devnet`. Other testing: signed samples, `test.event`, self-hosted/local backends.
+- Not live before review: every merchant account is approved by an admin before it gets a live key or takes real
+  payments. Before approval it can try devnet with a test key, on part of the API (testing.md).
 - fianto sends payers **no emails or receipts**; the email a payer enters goes to the shop.
 
 ## Common questions, short answers
@@ -155,7 +156,7 @@ A handler on the merchant's own application never receives them. Payment links s
 | "Why is the payer charged more than my price?" | On crypto: the service fee is added on top (when above zero), and so is a flat network fee in USDC (currently 0.01 USDC): on every one-time payment since 2026-10-29 and on every subscription charge whose plan carries one, the first included; fianto pays the Solana network fee and account deposits |
 | "Can I change a subscriber's price?" | No; add a new price for new subscribers. Existing ones keep their terms |
 | "The payer paid twice" | `order.duplicate_payment`. Crypto: the USDC is in the merchant's wallet — refund by hand. Card: fianto refunds the duplicate charge in full automatically (`duplicate.gateway: "stripe"`) |
-| "Can I test without real money?" | Yes, on devnet: `new Fianto({ network: 'devnet' })` or `FIANTO_NETWORK=devnet`, a `fian_sk_test_…` key, test USDC (faucet link on the checkout page). Approved merchants only. Also `fianto trigger` samples or a self-hosted/local backend |
+| "Can I test without real money?" | Yes, on devnet: `new Fianto({ network: 'devnet' })` or `FIANTO_NETWORK=devnet`, a `fian_sk_test_…` key, test USDC (faucet link on the checkout page). Before approval too, on part of the API (testing.md). Also `fianto trigger` samples or a self-hosted/local backend |
 | "Can I create a payment link through the API?" | No. Payment links are made in the dashboard only; from code, create a checkout session |
 | "Webhooks arrive with `order_id` `plink_…` or `shop_…`" | Payment-link or shop sales, sent to the merchant's Shop application endpoint; read `metadata.source` |
 | "Who does the payer contact?" | The shop, for payments and refunds; support@fianto.xyz for the checkout page or portal |
