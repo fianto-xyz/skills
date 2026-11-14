@@ -3,13 +3,10 @@
 Live pages: https://docs.fianto.xyz/developers/subscriptions.md,
 https://docs.fianto.xyz/get-started/subscriptions-quickstart.md,
 https://docs.fianto.xyz/concepts/subscription-lifecycle.md,
-https://docs.fianto.xyz/concepts/subscriptions-program.md,
-https://docs.fianto.xyz/merchants/card-subscriptions.md,
-https://docs.fianto.xyz/payers/card-subscriptions.md
+https://docs.fianto.xyz/concepts/subscriptions-program.md
 
-A crypto subscription charges one payer wallet the same USDC price every **30 days** (`MONTH`) or **365
-days** (`YEAR`) — counted in days, not calendar months, and there are no other intervals. A card
-subscription (see Card subscriptions below) uses the same intervals. A crypto subscription runs on the Solana
+A subscription charges one payer wallet the same USDC price every **30 days** (`MONTH`) or **365
+days** (`YEAR`) — counted in days, not calendar months, and there are no other intervals. It runs on the Solana
 Subscriptions program (`De1egAFMkMWZSN5rYXRj9CAdheBamobVNubTsi9avR44`). Subscriptions need the API:
 the dashboard alone cannot sell them.
 
@@ -88,7 +85,7 @@ An open subscription session whose link went out of date is cancelled by fianto
 Statuses: `ACTIVE`, `PAST_DUE`, `ENDED` (final). The same dedupe/at-least-once/unordered rules as
 every webhook apply (webhooks.md).
 
-## Renewals (crypto)
+## Renewals
 
 - fianto's charging key signs each renewal and pays its Solana network fee; the payer pays price + service fee + the plan's network fee.
 - Attempts: 2 min after the period ends, then 1 h, 6 h, 24 h after it.
@@ -119,7 +116,7 @@ await fianto.subscriptions.cancel(subscriptionId, { at: 'period_end' }); // or {
 - Authorise it yourself: only cancel a subscription id that belongs to the signed-in user (look it up
   from your own records, not from the request body).
 
-**A merchant cancel is final and, for crypto, changes nothing on Solana.** It only stops fianto charging; it
+**A merchant cancel is final and changes nothing on Solana.** It only stops fianto charging; it
 cannot be undone; the payer's on-chain subscription stays live; with `now` a renewal already in
 flight can still land. The v1 API has no refund endpoint: refund a crypto payer by sending USDC from
 your wallet yourself. The same wallet cannot re-subscribe to the same plan until the payer uses "Cancel on Solana"
@@ -129,50 +126,9 @@ Payers can also cancel themselves (payer portal or another wallet app): ends at 
 `subscription.cancel_scheduled` with `PAYER_CANCELED` (picked up within ~5 min if made outside the
 portal).
 
-## Card subscriptions
-
-Switched on separately from card payments, by the merchant: Settings → Payment methods → **Card
-subscriptions** (four more Stripe key permissions, an addendum, the password). While they are off,
-`payment_methods: ['card']` on a subscription session → 422 `payment_method_unavailable`, and every
-subscription is crypto.
-
-- **Same integration.** The same `mode: 'subscription'` session with a recurring `price_id`, the same
-  `subscription.*` events and `GET /v1/subscriptions/{id}`, the same cancel. A subscription checkout
-  offers a card only when, among other conditions, card subscriptions are on, the price has not
-  ended, and every charge (list and discounted) is whole cents from $0.50 to $999,999.99.
-- **Consent.** The payer ticks a box agreeing to a sentence fianto writes from the session's figures;
-  the subscription cannot start without it.
-- **Charges.** fianto saves the card in the merchant's Stripe account and charges it every 30 or 365
-  days (never "monthly"), 2 min after each period ends, in US dollars, with no fianto fee and no
-  network fee. The money goes into the merchant's Stripe account.
-- **Data.** `method: 'card'`, `gateway: 'stripe'`, `card` (`{ brand, last4 }`, newest saved card,
-  either half can be null), `currency: 'USD'`, fees `"0"`, `plan_id` null, `customer.wallet` null;
-  a charge's `payment.signature` is null. Branch `data.method === 'card'`, then `else` (older events
-  have no `method` key and are crypto).
-
-| `failure.reason` | Uses up an attempt? | What happens |
-|---|---|---|
-| `CARD_DECLINED` | Yes | Retried 1 h, 6 h and 24 h after the period ends: four attempts in all, as for crypto |
-| `CARD_EXPIRED`, `CARD_UNUSABLE`, `AUTHENTICATION_REQUIRED` | Yes | The same card is not tried again; the payer is emailed to pay through their bank or add a card, and a new card brings the held retry forward |
-| `GATEWAY_ERROR` | No | Retried at about 5 min, 30 min, 2 h, 8 h, 24 h, 48 h and 72 h, at most 8 sends to Stripe per period |
-| `GATEWAY_UNAVAILABLE` | No | The merchant's Stripe connection cannot charge: retried after 1 h; if it lasts the whole period, the period is written off unpaid |
-
-- **Ends** when the payer cancels (email link or `/my`: at the period end), the merchant cancels
-  (dashboard or `POST /v1/subscriptions/{id}/cancel`), or the counted attempts run out
-  (`PAYMENT_FAILED`). A cancel refunds nothing. After the end fianto removes the saved card from the
-  merchant's Stripe customer, unless another of the merchant's live subscriptions uses it.
-- **Payers** get emails about their card subscription, each with a link for one purpose (view,
-  cancel, keep, pay or update the card), and can sign in to fianto.xyz/my with their email and a
-  6-digit code (email sign-in is not served on the devnet sandbox).
-- **Automatic refunds.** fianto refunds three kinds of card charge in full by itself: a first payment
-  that started no subscription, a renewal pay-link payment that pays nothing, and a renewal charge
-  that succeeded late after it was recorded as failed. None moves `refunded_amount` or sends
-  `payment.refunded` (or any webhook event).
-- Forcing a renewal from the dashboard works only on devnet.
-
 ## Money
 
-For a crypto subscription: when subscribing the payer pays the first period's price + service fee (when >0) + the plan's flat
+When subscribing the payer pays the first period's price + service fee (when >0) + the plan's flat
 network fee in USDC (fixed per plan when it is created, currently 0.01 USDC; none on plans created
 before it). fianto pays the Solana network fee and the deposit for the accounts the subscribe
 transaction creates. Each renewal pulls the same total again: price + fee + network fee

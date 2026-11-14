@@ -96,9 +96,8 @@ money.format('25000000', 'USDC');            // '25.00 USDC'
 `usdc.toBaseUnits` throws `UsdcError`; `usd.*` and `money.format` (an unknown currency too) throw
 `AmountError` (`invalid_amount`), of which `UsdcError` is a subclass.
 
-Responses are typed by rail. `Payment` is `CryptoPayment | CardPayment`, `Subscription` is
-`CryptoSubscription | CardSubscription` (a card subscription's `customer.wallet` is `null`), and
-`Order['payment']` and `CheckoutSession['payment']` are unions on `method` too. Narrow on `method`
+Responses are typed by rail. `Payment` is `CryptoPayment | CardPayment`, and `Order['payment']` and
+`CheckoutSession['payment']` are unions on `method` too. Narrow on `method`
 before reading `signature` or `card`:
 
 ```ts

@@ -107,8 +107,7 @@ at request time.
 - Alert on: webhook 4xx/5xx rates, time since the last `order.paid`, reconcile finding events the
   webhook missed, the dashboard's **Needs attention** counts (past-due subscriptions, unmatched
   transfers, failed payments whose funds landed; with cards also a Stripe connection to reconnect,
-  card subscriptions that could not be charged through Stripe, disputes needing a response, and card
-  refunds or Stripe payouts that failed in the last 30 days).
+  disputes needing a response, and card refunds or Stripe payouts that failed in the last 30 days).
 - If you keep a refund total: seed it once from `GET /v1/payments/{id}` (`refunded_amount`), add
   `refundDelta` once per event id, and compare it with `GET /v1/payments/{id}`; on a difference while
   none of that payment's events is in flight, re-seed it from `GET /v1/payments/{id}` (webhooks.md).

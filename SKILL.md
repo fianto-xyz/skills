@@ -111,9 +111,7 @@ Recurring price created in the dashboard (`fian_price_…`; the API cannot creat
 `{ mode: 'subscription', order_id, price_id, success_url, cancel_url }` with **no** `amount` or
 `description` → grant access on `subscription.created`, extend on `subscription.renewed`, remove on
 `subscription.ended` (no `order.*` events) → cancel with
-`fianto.subscriptions.cancel(id, { at: 'period_end' | 'now' })` (`at` is required). With card
-subscriptions switched on by the merchant, the same session can be paid by card: the same
-`subscription.*` events with `method: 'card'`, charged every 30 or 365 days. Details:
+`fianto.subscriptions.cancel(id, { at: 'period_end' | 'now' })` (`at` is required). Details:
 references/subscriptions.md.
 
 ## Rules

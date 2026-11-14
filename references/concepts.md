@@ -3,8 +3,7 @@
 Live pages: https://docs.fianto.xyz/get-started/what-is-fianto.md,
 `/get-started/how-money-moves.md`, `/concepts/{finality,fees,payment-lifecycle,subscription-lifecycle,subscriptions-program}.md`,
 `/payers/{paying-with-fianto,paying-by-card,what-it-costs,your-subscriptions,get-help}.md`,
-`/merchants/{shop,payment-links,card-payments,card-subscriptions,refunds-and-disputes}.md`,
-`/payers/card-subscriptions.md`,
+`/merchants/{shop,payment-links,card-payments,refunds-and-disputes}.md`,
 `/developers/{shop-sales,payment-link-sales,card-payments}.md`
 
 Use this to answer "how does it work?", "who pays what?" and "why hasn't my order updated?" for
@@ -45,8 +44,7 @@ fianto broadcasts it ──► CONFIRMED  (payer sees "Payment complete")
 Once the merchant connects their own Stripe account (Settings → Payment methods) and turns **Card
 payments** on, checkout can offer a card beside the wallet. It offers one only when all of these hold:
 
-- the checkout is open, was not limited to crypto, and is a one-time payment or, with card
-  subscriptions on, a subscription (more conditions apply: see subscriptions.md);
+- the checkout is open, was not limited to crypto, and is a one-time payment;
 - the amount is whole cents, from $0.50 to $999,999.99 (fianto's own limit, not Stripe's);
 - the checkout can still stay open the 31 minutes a Stripe checkout needs;
 - the merchant's Stripe connection is active with card payments on, and the merchant is not suspended.
@@ -111,13 +109,7 @@ merchant's Stripe account.
   keep paying the wallet and fee they subscribed with.
 - Each renewal is tried 2 min after the period ends, then 1 h, 6 h and 24 h after it; the 4th
   counted failure (insufficient funds, revoked approval, frozen or closed account) ends it. Missed periods are never billed later.
-- **By card**, once the merchant switches card subscriptions on: fianto saves the card in the
-  merchant's Stripe account and charges it every 30 or 365 days, in US dollars, with no fianto fee and
-  no network fee. Declines are retried on the same 1 h / 6 h / 24 h schedule; an expired or unusable
-  card, or one the bank wants confirmed, is not tried again and the payer is emailed a link to pay or
-  add a card. Details: subscriptions.md.
-- Payers see and cancel their subscriptions at **fianto.xyz/my** (sign in with the wallet; free; a
-  card subscriber signs in with their email and a 6-digit code, not on the devnet sandbox).
+- Payers see and cancel their subscriptions at **fianto.xyz/my** (sign in with the wallet; free).
   A payer's cancel takes effect at period end. A merchant's cancel is final and does not end the
   on-chain subscription.
 
@@ -150,8 +142,7 @@ A handler on the merchant's own application never receives them. Payment links s
   sends it back to the card.
 - **Test keys are per network.** Devnet is a sandbox with test USDC and its own secret `fian_sk_test_…` (same app id; created on the dashboard with Devnet selected). A valid live key on devnet or a valid test key on mainnet → 401 `api_key_wrong_network` (a fabricated or revoked key → `invalid_api_credentials`). With a test key and no `network` / `FIANTO_NETWORK` set, the SDK/CLI infer devnet (0.6.0+); older SDKs need `network: 'devnet'` / `FIANTO_NETWORK=devnet`. Other testing: signed samples, `test.event`, self-hosted/local backends.
 - Not usable before review: every merchant account is approved by an admin first.
-- fianto sends payers **no emails or receipts**, except a card subscriber's emails about their card
-  subscription; the email a payer enters goes to the shop.
+- fianto sends payers **no emails or receipts**; the email a payer enters goes to the shop.
 
 ## Common questions, short answers
 

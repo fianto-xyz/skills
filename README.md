@@ -48,8 +48,7 @@ keys). Full picture: [`references/concepts.md`](references/concepts.md).
 **Build**
 - Add a checkout route, pay button and webhook route to Next.js, Express, Hono (Node or Cloudflare
   Workers), React or a plain HTML page
-- Sell subscriptions: recurring prices, subscription sessions, renewals, past-due handling, cancelling,
-  paid in crypto or, once the merchant turns card subscriptions on, by card
+- Sell subscriptions: recurring prices, subscription sessions, renewals, past-due handling, cancelling
 - Take cards beside crypto: `payment_methods`, one webhook handler for both rails, a refund total
   kept with `refundDelta`
 - Test: the devnet sandbox (`network: 'devnet'`), signed sample events, `test.event`, forwarding real events to localhost
