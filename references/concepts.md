@@ -49,7 +49,7 @@ payments** on, checkout can offer a card beside the wallet. It offers one only w
   subscriptions on, a subscription (more conditions apply: see subscriptions.md);
 - the amount is whole cents, from $1.00 to $999,999.99 (fianto's own limit, not Stripe's);
 - the checkout can still stay open the 31 minutes a Stripe checkout needs;
-- the merchant's Stripe connection is active with card payments on, and the merchant is not suspended.
+- the merchant is approved and not suspended, and its Stripe connection is active with card payments on.
 
 Then:
 
@@ -69,8 +69,8 @@ Then:
   counts in its `refunded_amount` (and `refund_status`), and `payment.refunded` is sent only when that
   figure moves; a dispute sends
   `payment.disputed` when it opens and each time its status changes.
-- Stripe's minimum depends on the merchant's Stripe settlement currency, so a $1.00 card charge can
-  still be refused.
+- The $1.00 floor is fianto's: it sits above Stripe's 0.50 USD minimum so that it also covers the higher
+  minimums Stripe sets for other settlement currencies (https://docs.stripe.com/currencies.md).
 
 ## Who pays what
 
@@ -130,14 +130,16 @@ A merchant can also sell from the dashboard, with no integration:
   `https://checkout.fianto.xyz/l/<16 characters>` that sells one catalog price (one-time or recurring).
 
 Both are dashboard-only: no v1 endpoint, SDK call or API key creates, lists or reads them. Their checkout
-sessions belong to the merchant's **"Shop" application**, made by the first shop or the first checkout a payment
-link opens (opening an open link starts its checkout at once). It has no secret, so v1 never returns these sales; they reach code only through that application's
+sessions belong to the merchant's **"Shop" application**, made by the first shop, the first checkout a payment
+link opens (opening an open link starts its checkout at once) or the first written invoice. A written
+invoice's **Pay** checkouts belong to it too. It has no secret, so v1 never returns these sales; they reach code only through that application's
 webhook URL (settable in Developers), with the usual event types. Tell them apart:
 
 | Sale | `order_id` | `metadata` |
 |---|---|---|
 | Shop | `shop_<uuid>` | `{ "source": "shop", "shop_slug": "<name>" }` |
 | Payment link | `plink_<uuid>` | `{ "source": "payment_link", "payment_link": "<the link's 16-character code>" }` |
+| Written invoice's Pay | `inv_<document id>_<uuid>` | no `source` |
 
 A handler on the merchant's own application never receives them. Payment links send the payer no email.
 
@@ -151,8 +153,12 @@ A handler on the merchant's own application never receives them. Payment links s
 - **Test keys are per network.** Devnet is a sandbox with test USDC and its own secret `fian_sk_test_…` (same app id; created on the dashboard in Test mode). A valid live key on devnet or a valid test key on mainnet → 401 `api_key_wrong_network` (a fabricated or revoked key → `invalid_api_credentials`). With a test key and no `network` / `FIANTO_NETWORK` set, the SDK/CLI infer devnet (0.6.0+); older SDKs need `network: 'devnet'` / `FIANTO_NETWORK=devnet`. Other testing: signed samples, `test.event`, self-hosted/local backends.
 - Not live before review: every merchant account is approved by an admin before it gets a live key or takes real
   payments. Before approval it can try devnet with a test key, on part of the API (testing.md).
-- fianto sends payers **no emails or receipts**, except a card subscriber's emails about their card
-  subscription; the email a payer enters goes to the shop.
+- fianto emails a payer only in two cases: a shop sale's delivery (to the email given at checkout) and a
+  card subscriber's emails about their card subscription; no mail leaves the devnet sandbox. Otherwise
+  the email a payer enters is shared with the merchant. On mainnet each paid payment gets a document
+  in the merchant's name (an invoice or a payment receipt; `invoice.issued`), whose PDF the payer can
+  download from the checkout page's receipt when it is ready there (up to 30 days after paying) and in
+  the payer portal at fianto.xyz/my.
 
 ## Common questions, short answers
 

@@ -24,15 +24,16 @@ npx @fianto/cli whoami
 
 ## 1. Create the account
 
-Email + password (8–30 chars, at least two of lowercase, uppercase, digits, symbols) → a 6-digit emailed code (valid 10 minutes, 5 tries). The account
+Email + password (12–128 chars, at least two of lowercase, uppercase, digits, symbols; a password found in
+public breach lists is refused) → a 6-digit emailed code (valid 10 minutes, 5 tries). The account
 exists only once the code is entered. Code emails are rate-limited and not guaranteed.
 
 ## 2. Set up the business (four steps on the setup page)
 
-1. **Who gets paid**: a registered company, a business that is not registered, or "Just me", plus
+1. **Who gets paid**: "A registered company", "A business, not registered" or "Just me", plus
    the profile. The display name becomes the name payers see on checkout once approved.
 2. **Two-factor sign-in** (required, cannot be turned off): authenticator app + 10 recovery codes shown once.
-3. **Receiving wallet**: sign a message (free, moves nothing) with a Solana wallet that can sign
+3. **The wallet you get paid to** (the receiving wallet): sign a message (free, moves nothing) with a Solana wallet that can sign
    messages. One wallet cannot serve two merchants. **Choose a long-term wallet**: every subscription
    started while this is the receiving wallet pays it on chain until that subscription ends, even
    after a later wallet change.
@@ -60,16 +61,18 @@ of the API (testing.md). Decision emails are best effort; the setup page is the 
   (`fian_app_…`) and secret (`fian_sk_live_…`) straight away — the secret is shown once. Limits: 10
   active, 100 total.
 - **Products and prices** (only for `price_id` sessions and subscriptions): Products → New product.
-  Billing "One-time", "Monthly (every 30 days)" or "Yearly (every 365 days)". Prices are never
+  Billing "One time", "Every month" or "Every year" (a recurring price is every 30 or 365 days). Prices are never
   edited: to change one, add a new price for new buyers and keep the old one active while its
   subscribers should keep paying. Ending a recurring price (**End price**; **End product** ends every
   price on the product) cancels each of its active subscribers at the end of their paid period and cannot be
-  undone: do it only to stop those subscriptions (subscriptions.md). Copy the `fian_price_…` Public ID. Limits: 20 active
+  undone: do it only to stop those subscriptions (subscriptions.md). Copy the `fian_price_…` "Price ID, for your server" (**Copy price ID**). Limits: 20 active
   prices per product, 200 prices per product, 1,000 products (nothing is ever deleted).
-- **Webhook URL**: after the webhook route is deployed, Developers → application → Manage webhook →
-  enter the `https` URL, password and code → Save and verify. Then "Reveal signing secret" →
-  `FIANTO_WEBHOOK_SECRET` → restart → "Verify again" if the first check failed. A **Test** panel with
-  "Send test event" appears once the URL is verified.
+- **Webhook URL**: after the webhook route is deployed, Developers → the API key → **Webhook** →
+  **Add** → "URL we post to" (the `https` URL) → **Save URL** (password and code); fianto then sends the
+  verification request. Then **Show signing secret** → `FIANTO_WEBHOOK_SECRET` → restart → **Verify
+  again** if the first check failed. The status reads **Pending**, then **Active** once verified; a
+  **Send test event** button appears once it is Active. Webhooks open only once the merchant is
+  approved ("Webhooks open once Fianto approves your business.").
 
 ## Environment variables
 
@@ -77,7 +80,7 @@ of the API (testing.md). Decision emails are best effort; the setup page is the 
 |---|---|---|
 | `FIANTO_APP_ID` | Application page | `new Fianto()`, route helpers, CLI |
 | `FIANTO_APP_SECRET` | Shown once at create / roll | same — server only |
-| `FIANTO_WEBHOOK_SECRET` | "Reveal signing secret" (after a URL is set) | webhook handler, CLI `trigger`/`events tail`/`sign` |
+| `FIANTO_WEBHOOK_SECRET` | **Show signing secret** (after a URL is set) | webhook handler, CLI `trigger`/`events tail`/`sign` |
 | `FIANTO_BASE_URL` | Only for a self-hosted or local fianto backend | SDK, CLI |
 | `FIANTO_NETWORK` | Optional: `devnet` for the test-USDC sandbox, with a `fian_sk_test_…` secret (default: the key's network (0.6.0+); older: mainnet) | SDK, CLI |
 
@@ -87,7 +90,9 @@ variables or flags.
 
 ## What needs code and what does not
 
-The dashboard alone cannot sell: every checkout starts as a session the merchant's server creates.
-Dashboard-only (no API): account and security, products and prices (the API only reads them),
-customers, the Overview and Needs attention pages, CSV exports, webhook URL and redelivery, wallet
-changes.
+Selling from the merchant's own site or app needs code: every such checkout starts as a session the
+merchant's server creates. Without code the dashboard sells through a shop, payment links or written
+invoices (concepts.md). Dashboard-only (no API): account and security, products and prices (the API
+only reads them), shops, payment links, writing invoices, customers, the Overview and Needs attention
+pages, CSV exports, webhook URL and redelivery, wallet changes, Stripe and card settings, card refunds
+and disputes.

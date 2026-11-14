@@ -53,8 +53,9 @@ problem (bad header, unknown/revoked secret, disabled app, merchant not approved
 merchant not approved yet gets 403 `merchant_not_approved` instead on the routes that wait for approval
 (`GET /v1/application`, events, `POST /v1/webhook/test-event`; testing.md).
 
-Rolling a secret (dashboard): old secret stops "Immediately", "In 1 hour" (default) or "In 24 hours";
-both work in between (max two valid per network). Disabling an application is permanent (revokes secrets, disables
+Rolling a secret (dashboard, **Roll secret**): "The old secret" is "Stop the old one now" (preselected),
+"Keep the old one for 1 hour" or "Keep the old one for 24 hours"; both work in between (max two valid
+per network). Disabling an application is permanent (revokes secrets, disables
 its webhook, cancels pending deliveries).
 
 ## Error body

@@ -45,9 +45,9 @@ changed terms a new `order_id`, e.g. include a cart version).
 
 ## Send the payer to checkout
 
-- **Redirect** (`ui_mode: redirect`): send the browser to `url`. After success, checkout moves the
-  payer to `success_url` after ~3 s; cancel → `cancel_url`. fianto adds **no query parameters** to
-  either URL.
+- **Redirect** (`ui_mode: redirect`): send the browser to `url`. After success, checkout stays on its
+  receipt and the payer leaves with its "Continue to <merchant>" button → `success_url`; a cancel goes
+  to `cancel_url` at once. fianto adds **no query parameters** to either URL.
 - **Popup** (`ui_mode: popup`): open with `@fianto/js` / `@fianto/react`. The popup posts
   `{ type: 'fianto.checkout', session_id, status }` only to the **origin of `success_url`**, then
   closes — serve the page that opens checkout from that origin. SDK route helpers always create popup
@@ -157,15 +157,16 @@ try {
 
 - **422 `payment_method_unavailable`** (`field: "payment_methods"`, extra body key `method: "card"`,
   SDK `err.method`): `["card"]` and no card can serve this checkout. For example Stripe is not
-  connected or needs attention, card payments are off, the card feature is off, the merchant is
-  suspended, the amount is not whole cents or is outside $1.00–$999,999.99, the session cannot stay
+  connected or needs attention, card payments are off, the card feature is off, the merchant is not
+  approved (a devnet test key before approval) or is suspended, the amount is not whole cents or is outside $1.00–$999,999.99, the session cannot stay
   open the 31 minutes a Stripe checkout needs, or the session is a subscription while card
   subscriptions are off (subscriptions.md). The refused
   create makes nothing (no session, no order): retry the same `order_id` with `["crypto"]`.
   `["crypto", "card"]`, or no `payment_methods`, is never refused for card. To tell the payer, "Card
   payment is not available for this checkout." is enough.
-- $999,999.99 is fianto's own card limit. Stripe's minimum depends on the merchant's settlement
-  currency, so a $1.00 card charge can still be refused.
+- $1.00 and $999,999.99 are fianto's own card limits. The $1.00 floor sits above Stripe's 0.50 USD
+  minimum so that it also covers the higher minimums Stripe sets for other settlement currencies
+  (https://docs.stripe.com/currencies.md); Stripe can still decline any single charge.
 - **To change the methods of an existing order, use a new `order_id`.** The SDK route helpers answer
   a switch to or from `['card']` with 409 `order_session_mismatch`, but an open session does not
   echo its `payment_methods`, so `['crypto']` vs `['crypto', 'card']` cannot be told apart.

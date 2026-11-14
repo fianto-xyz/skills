@@ -8,8 +8,8 @@ https://docs.fianto.xyz/developers/card-payments.md (both rails, refund totals)
 
 ## Endpoint and the verification challenge
 
-One webhook endpoint per application, set in the dashboard (Developers → application → Manage
-webhook). URL rules: `https`; no user/password/`#fragment`; port 443 or ≥1024; public IP (re-checked
+One webhook endpoint per application, set in the dashboard (Developers → the API key → **Webhook** →
+**Add** or **Edit**: "URL we post to", **Save URL**, password and code). URL rules: `https`; no user/password/`#fragment`; port 443 or ≥1024; public IP (re-checked
 every attempt); ≤2,048 chars.
 
 A new URL is **pending** until it passes a signed `endpoint.verification` request:
@@ -28,7 +28,8 @@ delivered**, even after you verify one later (read them with `GET /v1/events`, k
 the URL before taking payments. (A URL that was verified and later suspended *holds* its events
 instead — see Delivery semantics.)
 
-The signing secret (`whsec_…`) appears via "Reveal signing secret" once the application has a URL.
+The signing secret (`whsec_…`) appears via **Show signing secret** (password and code) once the API key has a URL.
+The URL's status reads **Pending** until verified, then **Active** (**Disabled** once switched off).
 
 ## Signatures (Standard Webhooks)
 
@@ -85,7 +86,8 @@ Payload rules:
   `fian_cs_` session, `fian_ord_` order, `fian_pay_` payment, `fian_cus_` customer, `fian_sub_`
   subscription, `fian_plan_` plan, `fian_price_` price.
 - On the merchant's **Shop application** endpoint, `order_id` is fianto's: `shop_<uuid>` for a shop sale,
-  `plink_<uuid>` for a payment-link sale; `metadata.source` says which (references/concepts.md).
+  `plink_<uuid>` for a payment-link sale (`metadata.source` says which), `inv_<document id>_<uuid>` for
+  the Pay of an invoice the merchant wrote (references/concepts.md).
 - Amounts in payloads (`amount`, `fee_amount`, `network_fee_amount`, `total_amount`, `period.amount_due`,
   `period.fee_due`, `period.network_fee_due`, `duplicate.amount`, `refunded_amount`, `refund.amount`,
   `refund.applied_amount`, `dispute.amount`) are **strings of base units of the record's `currency`, 6
@@ -278,8 +280,8 @@ JSON. Failure `reason`s: `missing_headers`, `invalid_signature_header`, `timesta
 
 ## Rolling the signing secret
 
-Dashboard → "Roll signing secret": the old secret stops "Immediately", "In 1 hour" (default) or "In
-24 hours". During the grace period every delivery carries two signatures. Deploy the new secret
+Dashboard → **Roll signing secret**: "The old secret" is "Stop the old one now" (preselected), "Keep
+the old one for 1 hour" or "Keep the old one for 24 hours". During the grace period every delivery carries two signatures. Deploy the new secret
 before the old one stops; the handler accepts both meanwhile:
 
 ```ts

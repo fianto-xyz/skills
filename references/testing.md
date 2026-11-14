@@ -20,7 +20,8 @@ included). Needs an SDK/CLI release that has `network`; default the key's networ
   products, prices, orders (incl. `lookup`), payments and subscriptions (list, retrieve, cancel), with test data.
   `GET /v1/application` (so `fianto.application.retrieve()` and `fianto whoami`), `GET /v1/events[/{id}]` and
   `POST /v1/webhook/test-event` answer 403 `merchant_not_approved` until approval. Until then:
-  - a checkout session needs a **test wallet** (dashboard, Test mode; the New payment link form asks for one):
+  - a checkout session needs a **test wallet** (dashboard, Test mode; the **New payment link** and **New product** forms
+    ask for one):
     without it `POST /v1/checkout-sessions` is 409 `checkout_wallet_required` and opens nothing;
   - `success_url` / `cancel_url` are stored but not used: the payer stays on fianto's page (no Continue button,
     a cancel opens nothing, a popup posts no `fianto.checkout` message). Once approved, the URLs are used;
@@ -47,7 +48,9 @@ included). Needs an SDK/CLI release that has `network`; default the key's networ
 - **Card payments on devnet** use Stripe test mode: the merchant connects Stripe **test** keys
   (`pk_test_`, `rk_test_`) on the devnet dashboard, separately from the live keys on mainnet (live
   Stripe keys work only on mainnet). Nothing is set per rail in your code. Forcing a card-subscription
-  renewal from the dashboard works only on devnet.
+  renewal from the dashboard works only on devnet, for an approved merchant. Connecting Stripe needs
+  approval, and a card is never offered to a merchant not approved yet, so card payments cannot be tried
+  before approval (`["card"]` → 422 `payment_method_unavailable`).
 
 ### Stripe test cards
 
@@ -124,7 +127,7 @@ The CLI reads the **shell environment, not `.env`** — export the variables or 
 | `--app-id` | `FIANTO_APP_ID` | `whoami`, `events …`, `trigger test.event` |
 | `--app-secret` | `FIANTO_APP_SECRET` | same |
 | `--base-url` | `FIANTO_BASE_URL` | optional; wins over `--network` |
-| `--network mainnet\|devnet` | `FIANTO_NETWORK` | optional, default `mainnet`; every command that calls the API |
+| `--network mainnet\|devnet` | `FIANTO_NETWORK` | optional; every command that calls the API (default: the app secret's network, `fian_sk_test_` → devnet); `trigger` samples default to `mainnet` |
 | `--secret` / `--secret-file` | `FIANTO_WEBHOOK_SECRET` | `events tail`, `trigger --forward-to`, `sign` |
 | `--method crypto\|card` | — | `trigger <type> --forward-to` only (0.7.0+): which rail the sample is for |
 

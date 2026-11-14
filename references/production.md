@@ -118,7 +118,7 @@ at request time.
 
 - [ ] Merchant approved; receiving wallet has a USDC token account
 - [ ] Production env has `FIANTO_APP_ID`, `FIANTO_APP_SECRET`, `FIANTO_WEBHOOK_SECRET`; none in client bundles
-- [ ] Webhook URL (exact final `https` URL, no redirect) shows **Verified**; `test.event` delivered
+- [ ] Webhook URL (exact final `https` URL, no redirect) shows **Active** (verified); `test.event` delivered
 - [ ] Webhook handler dedupes on `event.id` in the fulfilment transaction and answers in < 10 s
 - [ ] Fulfilment only on `order.paid` / `subscription.created`; `success_url` page says "confirming"
 - [ ] Prices decided server-side; cancel routes check ownership

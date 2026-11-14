@@ -134,7 +134,7 @@ portal).
 
 Switched on separately from card payments, by the merchant: Settings → Payment methods → **Card
 subscriptions** (four more Stripe key permissions, accepting the Card payments addendum `card-sub-terms-v2`, Schedule 6
-of https://fianto.xyz/terms#s6, and the password). While they are off,
+of https://fianto.xyz/terms#s6, and the password and two-factor code). While they are off,
 `payment_methods: ['card']` on a subscription session → 422 `payment_method_unavailable`, and every
 subscription is crypto.
 
@@ -173,7 +173,7 @@ subscription is crypto.
   that started no subscription, a renewal pay-link payment that pays nothing, and a renewal charge
   that succeeded late after it was recorded as failed. None moves `refunded_amount` or sends
   `payment.refunded` (or any webhook event).
-- Forcing a renewal from the dashboard works only on devnet.
+- Forcing a renewal from the dashboard works only on devnet, for an approved merchant.
 
 ## Money
 
