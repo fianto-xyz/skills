@@ -1,7 +1,8 @@
 # SDK packages and framework wiring
 
 Live pages: https://docs.fianto.xyz/developers/sdks/overview.md and the per-package pages
-`/developers/sdks/{sdk,nextjs,express,hono,js,react}.md`, https://docs.fianto.xyz/developers/card-payments.md
+`/developers/sdks/{sdk,nextjs,express,hono,js,react}.md`, https://docs.fianto.xyz/developers/card-payments.md,
+https://docs.fianto.xyz/developers/examples.md (the SDK repo's `examples/` apps: Next.js subscription, Express one-time; no Hono example)
 
 All packages are TypeScript, ESM + CommonJS (CLI: ESM only), Node.js ≥ 20.3. They share one version;
 card payments (`payment_methods`, the rail unions, `usd` / `money`, `refundDelta`, card samples) need

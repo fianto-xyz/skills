@@ -4,7 +4,8 @@ Live pages: https://docs.fianto.xyz/developers/webhooks/overview.md,
 https://docs.fianto.xyz/developers/webhooks/verify.md,
 https://docs.fianto.xyz/developers/webhooks/events.md (every payload in full),
 https://docs.fianto.xyz/developers/webhooks/retries-and-delivery.md,
-https://docs.fianto.xyz/developers/card-payments.md (both rails, refund totals)
+https://docs.fianto.xyz/developers/card-payments.md (both rails, refund totals),
+https://docs.fianto.xyz/developers/shop-sales.md, https://docs.fianto.xyz/developers/payment-link-sales.md
 
 ## Endpoint and the verification challenge
 
@@ -87,7 +88,13 @@ Payload rules:
   subscription, `fian_plan_` plan, `fian_price_` price.
 - On the merchant's **Shop application** endpoint, `order_id` is fianto's: `shop_<uuid>` for a shop sale,
   `plink_<uuid>` for a payment-link sale (`metadata.source` says which), `inv_<document id>_<uuid>` for
-  the Pay of an invoice the merchant wrote (references/concepts.md).
+  the Pay of an invoice the merchant wrote (references/concepts.md). The Shop application is created by
+  the merchant's first shop, first payment-link checkout, first shop automation or first invoice,
+  whichever comes first. It has no secret (no API keys, rename or disable: dashboard 400
+  `shop_application_locked`), but its webhook URL is set like any other application's.
+- A shop's **Zapier or Make** hook (shop settings) gets the shop's own events (`purchase.paid`,
+  `purchase.claimed`, `subscription.ended`) only; they never reach the Shop application's endpoint and are
+  not v1 webhook event types. A free shop claim makes no session or order, so it sends no webhook.
 - Amounts in payloads (`amount`, `fee_amount`, `network_fee_amount`, `total_amount`, `period.amount_due`,
   `period.fee_due`, `period.network_fee_due`, `duplicate.amount`, `refunded_amount`, `refund.amount`,
   `refund.applied_amount`, `dispute.amount`) are **strings of base units of the record's `currency`, 6
