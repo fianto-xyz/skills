@@ -45,9 +45,12 @@ included). Needs an SDK/CLI release that has `network`; default the key's networ
 - The receiving wallet needs a devnet USDC token account too (test USDC is its own token): until it gets
   any test USDC once, creating a devnet checkout fails with 422 `merchant_token_account_missing`.
 - A devnet call may answer 503 `service_busy` with `Retry-After`: retry after the delay.
-- **Card payments on devnet** use Stripe test mode: the merchant connects Stripe **test** keys
-  (`pk_test_`, `rk_test_`) on the devnet dashboard, separately from the live keys on mainnet (live
-  Stripe keys work only on mainnet). Nothing is set per rail in your code. Forcing a card-subscription
+- **Card payments on devnet** use Stripe test mode: the merchant picks **Test mode** in the dashboard's
+  sidebar **Mode** picker and connects Stripe **test** keys (`pk_test_`, `rk_test_`) under Settings →
+  Payment methods → **Cards through Stripe**, separately from the live keys in Live mode (live Stripe keys
+  work only in Live mode, test keys only in Test mode). The connected card then offers **Make a test
+  payment**, a one-dollar card-only checkout (https://docs.fianto.xyz/merchants/card-payments.md). Nothing
+  is set per rail in your code. Forcing a card-subscription
   renewal from the dashboard works only on devnet, for an approved merchant. Connecting Stripe needs
   approval, and a card is never offered to a merchant not approved yet, so card payments cannot be tried
   before approval (`["card"]` → 422 `payment_method_unavailable`).

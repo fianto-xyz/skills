@@ -3,7 +3,7 @@ name: fianto
 description: Use when adding, reviewing, debugging or explaining fianto (fianto.xyz) payments — the hosted checkout for USDC on Solana and for cards paid into the merchant's own Stripe account. Covers merchant setup and credentials, checkout sessions and payment_methods, subscriptions, fianto webhooks (order.paid, subscription.*, payment.refunded, payment.disputed), refund totals with refundDelta, shop and payment-link sales on the Shop application, the @fianto/sdk, @fianto/nextjs, @fianto/express, @fianto/hono, @fianto/js, @fianto/react and @fianto/cli packages, calls to api.fianto.xyz/v1, going to production, and fianto errors such as invalid_webhook, invalid_api_credentials, payment_method_unavailable, BodyAlreadyParsedError or a checkout url of null.
 metadata:
   author: fianto
-  version: "0.7.2"
+  version: "0.7.3"
 ---
 
 # fianto
