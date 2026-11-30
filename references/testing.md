@@ -50,6 +50,8 @@ Facts:
   payment links and webhooks. It does **not** serve shops, coupons, invoices, Overview, Needs
   attention, exports or the payer portal.
 - Every event and API object carries `network: "mainnet"` or `"devnet"`.
+- Pay by transfer works on devnet: send devnet test USDC to the address the page shows. Refund items
+  appear under Payments → **Transfer refunds** in Test mode. Community access is not in Test mode.
 
 ## Before approval
 

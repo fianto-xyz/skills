@@ -4,7 +4,8 @@ Live pages: https://docs.fianto.xyz/get-started/what-is-fianto.md,
 https://docs.fianto.xyz/get-started/how-money-moves.md, https://docs.fianto.xyz/get-started/do-i-need-a-developer.md,
 https://docs.fianto.xyz/concepts/fees.md, https://docs.fianto.xyz/concepts/finality.md,
 https://docs.fianto.xyz/concepts/payment-lifecycle.md, https://docs.fianto.xyz/concepts/subscription-lifecycle.md,
-https://docs.fianto.xyz/payers/what-it-costs.md, https://docs.fianto.xyz/payers/get-help.md
+https://docs.fianto.xyz/payers/what-it-costs.md, https://docs.fianto.xyz/payers/get-help.md,
+https://docs.fianto.xyz/merchants/pay-by-transfer.md
 
 Use this to answer "how does it work?", "who pays what?" and "why hasn't my order updated?" for a
 developer, a merchant or a payer.
@@ -51,7 +52,8 @@ checkout inside Fianto's page, in US dollars, 1:1 with USDC. The money goes into
 Stripe account. It is paid at once (no confirmed step), and it can be refunded by the merchant or
 disputed by the cardholder (refunds-and-disputes.md).
 
-A payer can also pay by transfer on some one-time checkouts (payment-methods.md).
+On one-time checkouts a payer can also pay by **transfer** (from an exchange or a wallet that cannot
+connect) or **scan to pay** with a phone wallet that supports Solana Pay (payment-methods.md).
 
 ## Fees
 
@@ -95,9 +97,9 @@ A payer can also pay by transfer on some one-time checkouts (payment-methods.md)
   mode on devnet works, on part of the API.
 - **Not one key for both networks.** The live secret works only on mainnet, the test secret only on
   devnet.
-- **Not an email service for payers.** Fianto emails a shop buyer their delivery and a card
-  subscriber about their subscription. It does not email documents, payment-link receipts or
-  invoice links.
+- **Not an email service for payers.** Fianto emails a shop buyer their delivery, a card subscriber
+  about their subscription, and a receipt for a one-time card payment through a payment link. It
+  does not email documents, crypto payment-link receipts or invoice links.
 
 ## Short answers
 
@@ -110,7 +112,9 @@ A payer can also pay by transfer on some one-time checkouts (payment-methods.md)
 | "Why does the payer pay more than my price?" | On crypto, the service fee (when above zero) and the 0.01 USDC network fee are added on top |
 | "Can I change a subscriber's price?" | No. Add a new price for new subscribers |
 | "The payer paid twice" | `order.duplicate_payment`. Crypto: the USDC is in the merchant's wallet; refund it by hand. Card: Fianto refunds the duplicate in full by itself |
-| "A payer paid by transfer and sent too much" | `transfer.refund_due` with `kind: "overpaid"`. The merchant refunds the extra (refunds-and-disputes.md) |
+| "Can a customer pay from an exchange?" | Yes, on one-time checkouts: **Transfer** on the checkout page. They send USDC on Solana to a one-time address (payment-methods.md) |
+| "A payer paid by transfer and sent too much" | The order is paid, and an "Overpaid" refund item (`transfer.refund_due`) appears. The merchant sends the extra back and marks it refunded (refunds-and-disputes.md) |
+| "A customer sent money from an exchange and says it did not arrive" | Follow the checklist in payment-methods.md ("A customer says their transfer did not arrive") |
 | "Can I test without real money?" | Yes: devnet with a test key and test USDC (testing.md) |
 | "Can I sell without code?" | Yes: a payment link or a shop (no-code.md) |
 | "Webhooks arrive with `order_id` `plink_…` or `shop_…`" | Payment-link or shop sales, on the Shop application's endpoint. Read `metadata.source` |

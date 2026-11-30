@@ -68,6 +68,8 @@ payer portal at fianto.xyz/my. Fianto does not email documents.
   payment page (refunds-and-disputes.md).
 - **Void** an open invoice: its link stops working, and an invoice gets a full credit note (a payment request gets none).
 - An issued document is never edited or deleted. A credit note corrects it.
+- An invoice paid by **Pay by transfer** reads "Paid by transfer", and its refund tools refuse: the
+  merchant refunds the payer directly (refunds-and-disputes.md).
 
 ## Read documents from the API
 

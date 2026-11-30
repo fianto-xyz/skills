@@ -21,7 +21,7 @@ recommendations themselves are standard engineering for those facts.
 - [ ] The whole flow was paid on devnet with test USDC (testing.md), and the live key, live webhook URL and live `whsec_` are the ones in production (each network has its own)
 - [ ] Taking cards: tested on devnet with Stripe test keys; handlers branch `method === 'card'`, then `else`
 - [ ] A refund path is written down for the merchant: card refunds in the dashboard, crypto refunds from the wallet; `payment.refunded` keeps any refund total (refunds-and-disputes.md)
-- [ ] One-time crypto checkouts can be paid by transfer: `transfer.refund_due` is handled (SDK 0.8.0+, or `onEvent`) and turns into a task for the merchant
+- [ ] One-time crypto checkouts can be paid by transfer: `transfer.refund_due` is handled (SDK 0.8.0+, or `onEvent`) and turns into a task for the merchant; the merchant's team knows **Payments** → **Transfer refunds** (Owner, Admin or Finance marks items refunded)
 - [ ] If shop, payment-link or written-invoice sales must reach your code: the Shop application's webhook URL is set and verified too (no-code.md)
 
 ## Switch from Test mode to Live mode

@@ -2,7 +2,7 @@
 
 Live pages: https://docs.fianto.xyz/merchants/refunds-and-disputes.md,
 https://docs.fianto.xyz/merchants/invoices-manage.md, https://docs.fianto.xyz/merchants/orders-and-payments.md,
-https://docs.fianto.xyz/merchants/recorded-transfers.md,
+https://docs.fianto.xyz/merchants/recorded-transfers.md, https://docs.fianto.xyz/merchants/pay-by-transfer.md,
 https://docs.fianto.xyz/developers/card-payments.md#keep-a-refund-total,
 https://docs.fianto.xyz/developers/webhooks/events.md (sections "Payments", "Orders", "Transfers")
 
@@ -116,9 +116,26 @@ export const POST = createWebhookHandler({
 
 ## A payer who paid by transfer is owed money
 
-With Pay by transfer (payment-methods.md), Fianto records a **refund item** when money of a
-transfer reached the merchant's wallet that the payer is owed back, and sends `transfer.refund_due`
-for it. Fianto does not send this money back. The merchant refunds the payer.
+With Pay by transfer (payment-methods.md), money that did not pay the order (an overpayment, a short
+or late transfer, a duplicate, or SOL) is forwarded to the merchant's wallet in full, with no fee.
+Fianto records a **refund item** for it and sends `transfer.refund_due`. Fianto does not send this
+money back. The merchant refunds the payer.
+
+**Steps for the merchant (dashboard):**
+
+1. **Payments** → **Transfer refunds** tab (Overview's strip says, for example, "1 transfer refund
+   to make"; **Needs attention** has **Open Transfer refunds**). Filter "To refund".
+2. Read the row: **Amount**, **Reason** ("Overpaid", "Short", "Late", "Duplicate" or "SOL sent"),
+   the **Checkout** it came from and the **Customer**'s email when they gave one.
+3. Ask the customer where to send it. The item does not name the wallet the money came from, and the
+   customer may have sent it from an exchange: use the email on the item or the one they write from.
+4. Send the amount back from the merchant's own wallet.
+5. Click **Mark refunded** and confirm. There is no undo. It needs the Owner, Admin or Finance role;
+   a Viewer has no **Action** column.
+
+For a "Short" item the order stays unpaid: to buy, the customer pays again on a new checkout.
+
+**In your code:**
 
 ```json
 {
@@ -131,9 +148,9 @@ for it. Fianto does not send this money back. The merchant refunds the payer.
 
 | `kind` | Meaning | What it tells you |
 |---|---|---|
-| `overpaid` | More than the total arrived | The extra is owed back. Check the order's own status as usual (`order.paid`, or `retrieveByOrderId`) |
+| `overpaid` | More than the total arrived | The order is paid as usual (`order.paid`). The extra is owed back |
 | `short` | The window ended before the total arrived | Nothing was paid. The amount that arrived is owed back |
-| `late` | Money arrived after the window | That money is owed back |
+| `late` | Money arrived after the window (watched for 90 days) | That money is owed back |
 | `duplicate` | The order was paid another way | This transfer is owed back |
 | `sol` | SOL was sent | The SOL is owed back. `amount` is in **lamports** (9 decimals) |
 
@@ -176,10 +193,10 @@ export const POST = createWebhookHandler({
 });
 ```
 
-Record a task for the merchant; never send money from code. The docs do not say where the refund
-must be sent. A payer who sent from an exchange may have used an address that is not their own (the
-dashboard warns the same for recorded transfers), so the merchant should check with the payer, for
-example at `payer_email`, before sending.
+Record a task for the merchant; never send money from code. The v1 API has no refund endpoint and no
+way to mark an item refunded: the merchant sends the money and marks it in the dashboard. Never send
+a refund to the address in the payment's `signature`: that is Fianto's forward from the one-time
+address, not the payer's wallet.
 
 ## An overpaid invoice (recorded transfers)
 

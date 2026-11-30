@@ -3,18 +3,21 @@
 Live pages: https://docs.fianto.xyz/developers/card-payments.md,
 https://docs.fianto.xyz/merchants/card-payments.md, https://docs.fianto.xyz/merchants/card-subscriptions.md,
 https://docs.fianto.xyz/get-started/how-money-moves.md, https://docs.fianto.xyz/payers/paying-with-fianto.md,
-https://docs.fianto.xyz/developers/webhooks/events.md (see "Reading the payloads" and "Transfers")
+https://docs.fianto.xyz/merchants/pay-by-transfer.md,
+https://docs.fianto.xyz/payers/paying-with-fianto.md (sections "Scan to pay with your phone", "Paying by transfer"),
+https://docs.fianto.xyz/developers/webhooks/events.md#transfers, https://docs.fianto.xyz/developers/errors.md
 
 Your code is the same for every method. You create one checkout session, and the payer picks how to
 pay on Fianto's page. You only choose which methods to allow, with `payment_methods`.
 
-Contents: Choosing methods · Crypto wallet · Card through Stripe · Pay by transfer · Scan to pay ·
-One handler for every method · Common mistakes
+Contents: Choosing methods · Crypto wallet · Card through Stripe · Pay by transfer (and a transfer
+that did not arrive) · Scan to pay · One handler for every method · Common mistakes
 
 ## Choosing methods
 
 `payment_methods` on `POST /v1/checkout-sessions` is optional: `["crypto"]`, `["card"]` or
-`["crypto", "card"]`. Leave it out to offer every method the merchant turned on. Card types need
+`["crypto", "card"]`. Leave it out to offer every method the merchant turned on. On a one-time
+session, `crypto` covers both a wallet payment and Pay by transfer. Card types need
 `@fianto/sdk` 0.7.0 or later.
 
 ```ts
@@ -54,7 +57,7 @@ The payer connects a Solana wallet that can sign (such as Phantom or Solflare) a
 transaction. It sends the price to the merchant's wallet and, when above zero, the service fee and
 the network fee to Fianto's treasury. Fianto co-signs as fee payer, so the payer needs USDC only, no
 SOL. The payer needs an existing, unfrozen USDC token account. An exchange account cannot sign this
-payment.
+payment: the payer uses Pay by transfer instead (below).
 
 On events and API objects: `gateway: "solana"`, `method: "crypto"`, `currency: "USDC"`, and
 `payment.signature` is the Solana transaction signature. A finalized crypto payment cannot be
@@ -98,35 +101,108 @@ In the SDK, `Payment` is `CryptoPayment | CardPayment`. Narrow on `method` befor
 
 ## Pay by transfer
 
-This is new: the `transfer.refund_due` event and its SDK callback need `@fianto/sdk` 0.8.0 or
-later (`@fianto/*` 0.8.0, which includes the CLI's `trigger transfer.refund_due`). Earlier SDKs
-pass the event only to `onEvent`. What the docs state today:
+The payer sends USDC from an exchange (such as Binance or Coinbase) or from any wallet that cannot
+connect to the page. The merchant turns nothing on, and your code changes nothing.
 
-- Pay by transfer is offered only on **one-time** payment sessions (`mode: payment`) whose
-  `payment_methods` include crypto (or leave it out). Never on subscriptions, never on `["card"]`.
-- A payment made by transfer is an ordinary crypto payment in your code: `order.paid` as usual,
-  `gateway: "solana"`, `method: "crypto"`, with its `signature`. It has no payer wallet, so
-  `customer.wallet` is `null`, and `customer.id` is set only when the payer gave an email. The v1 API
-  has no transfer-specific `method`, `gateway` or field.
-- When money of a transfer reached the merchant's wallet that the payer is owed back (they sent too
-  much, too little, too late, twice, or sent SOL), Fianto sends `transfer.refund_due` once per
-  refund item. **The merchant refunds the payer; Fianto does not.** Handling it:
-  refunds-and-disputes.md.
+**When the checkout offers it.** The page shows **Transfer** ("From an exchange or a wallet that
+can't connect") below **Crypto wallet** and **Card** when all of these hold:
 
-The docs do not describe the payer's screens for Pay by transfer, where the transfer is sent, or
-how long a payer has. Do not state any of that to a user; say it is not documented and link
-https://docs.fianto.xyz/developers/webhooks/events.md#transfers.
+- the checkout is a one-time payment (never a subscription);
+- it takes crypto (`payment_methods` includes `crypto`, or is left out; `["card"]` excludes it);
+- it is open, and the merchant's account can take payments;
+- Fianto can pay the Solana network costs of the transfer at that moment;
+- at least 20 minutes are left before the session's 24-hour limit.
 
-Not the same thing: **recorded transfers**. USDC that a customer sends straight to the merchant's
-wallet with no checkout at all (for example from an exchange) is not a payment in Fianto. The
-merchant records it in the dashboard and can count it toward an invoice (invoices.md).
+It works for every one-time checkout: yours, a shop purchase, a payment link and an invoice's Pay
+page. It works in Test mode too, with devnet test USDC.
+
+**What the payer does:**
+
+1. Chooses **Transfer**, types an email if asked (required only for a shop purchase or a link that
+   requires one), and presses **Get transfer details**.
+2. The page shows "Send exactly" (the total in USDC), the network (Solana), the token (USDC) and a
+   one-time Solana address for this checkout, with copy buttons and a QR code.
+3. Sends exactly that amount of **USDC on the Solana network** within the window: 60 minutes,
+   shorter only near the session's 24-hour limit. If the exchange takes its fee from the amount,
+   the payer adds the fee so the full total arrives. Anything sent on another network, or another
+   token, cannot be recovered.
+4. If only part arrives, the page shows "Received so far" and how much more to send to the same
+   address. From the first part on, the other ways to pay are locked.
+5. When the total has arrived, the page says "Transfer received. Confirming on Solana…", then shows
+   the receipt, "Payment received". The payer can close the page and reopen the link to see the
+   status.
+
+If nothing arrives, the checkout ends about 5 minutes after the window does ("This payment request
+expired"); the payer starts a new checkout.
+
+**Where the money goes.** Fianto forwards the money from the one-time address. When the total arrived
+in the window, the price goes to the merchant's receiving wallet and the Fianto fee and network fee to
+Fianto, as in a wallet payment. Fianto pays the Solana fees of the forwards. Money that did not pay
+the order is forwarded to the merchant's wallet in full, with no fee, and becomes a **refund item**.
+
+**Outcomes:**
+
+| What happened | What the merchant gets |
+|---|---|
+| The total arrived in the window | The payment, as for a wallet payment |
+| More than the total arrived | The payment, and an "Overpaid" refund item for the extra |
+| The window ended before the total arrived | A "Short" refund item for what arrived. The order stays unpaid |
+| Money arrived after the window | A "Late" refund item. Fianto watches the address for 90 days (hourly for 7 days, then daily) |
+| The order was also paid another way | A "Duplicate" refund item |
+| SOL was sent to the address | A "SOL sent" refund item, counted in SOL |
+| The sending wallet is one Fianto has blocked | Nothing until Fianto's staff release it. If they keep it held, the order stays unpaid |
+
+**The merchant refunds refund items; Fianto does not.** How: refunds-and-disputes.md.
+
+**In your code**, a payment by transfer is an ordinary crypto payment: `checkout.session.completed`
+and `order.paid` as usual, `gateway: "solana"`, `method: "crypto"`, and `signature` is Fianto's
+forward from the one-time address (not a transfer from the payer). `customer.wallet` is `null`;
+`customer.id` is set only when the payer gave an email. There is no transfer-specific field in v1.
+Each refund item sends one `transfer.refund_due` (typed callback `onTransferRefundDue` from
+`@fianto/sdk` 0.8.0; with 0.7.0 it reaches `onEvent`). In the dashboard the payment reads "Crypto ·
+Transfer".
+
+### A customer says their transfer did not arrive
+
+Work through this with the merchant. Do not promise a recovery the docs do not state.
+
+1. **Find the checkout.** Ask for the order or the checkout link. Reopening the link shows its status:
+   still waiting, part received ("Received so far"), paid, or expired.
+2. **Check what was sent.** It must be **USDC on the Solana network**, to the address that checkout
+   showed. Anything sent on another network (for example a BNB Smart Chain or Ethereum withdrawal
+   from the exchange) or another token cannot be recovered.
+3. **Check the amount.** Exchanges often take their fee from the withdrawal. If less than the total
+   arrived before the window ended, the order stays unpaid and the money becomes a "Short" refund
+   item.
+4. **Check the timing.** Money that arrived after the window is a "Late" refund item (the address is
+   watched for 90 days).
+5. **Look in the dashboard.** **Payments** → **Transfer refunds** lists every item with its checkout
+   and the customer's email. If an item is there, the money reached the merchant: they send it back
+   and click **Mark refunded** (refunds-and-disputes.md). If the payment went through, it is in
+   **Payments** as "Crypto · Transfer".
+6. **Held for screening.** If the sending wallet is one Fianto has blocked, the page says "Your
+   transfer window has ended. Checking what arrived…" and nothing happens until Fianto's staff
+   release it. Contact support@fianto.xyz.
+7. If nothing shows anywhere, ask the customer for the transaction id from the exchange and check it
+   on a Solana explorer.
+8. If the customer sent to the merchant's own wallet address instead of a checkout's transfer
+   address, it is not a checkout payment at all. The merchant can record it in the dashboard
+   (**Payments** → **Recorded transfers**) and count it toward an invoice (invoices.md).
 
 ## Scan to pay (Solana Pay)
 
-The public docs do not describe a scan-to-pay or Solana Pay option on the checkout page. The SDK's
-`ErrorCode` (0.8.0) lists `solana_pay_key_invalid` and `solana_pay_unavailable`, with no
-documented meaning. Do not describe this option to users or build on it. Treat any payment as the
-crypto payment it reports (`method: "crypto"`).
+On a one-time checkout, the page also shows a QR code under the Pay button ("or scan with your
+wallet"). The payer scans it with a phone wallet that supports Solana Pay (on a phone, **Open in
+wallet app**), and approves "Pay <total> USDC to <shop>" there. Fianto builds the same transaction
+and co-signs it as fee payer, so the payer needs no SOL; the payer's wallet sends it to Solana, and
+Fianto follows it like any other payment.
+
+It is a checkout-page option, not an API: you create the same session and get the same `order.paid`
+(`method: "crypto"`). A scan the payer never finished does not show in your payments. A
+subscription has no QR code. The codes `solana_pay_unavailable` (409, the session is a
+subscription) and `solana_pay_key_invalid` (404, a malformed or unknown code, or one from a link that
+was reissued) are answered to the payer's wallet, never to your server; they are in the SDK's
+`ErrorCode` from 0.8.0.
 
 ## One handler for every method
 
@@ -159,3 +235,5 @@ export const POST = createWebhookHandler({
 | Trying cards before approval | Never offered before approval, on devnet too |
 | Reading `customer.wallet` to find who paid by transfer | It is `null`. Use your own `order_id`, `customer_reference` or the email |
 | Assuming Fianto refunds a transfer overpayment | The merchant refunds it (refunds-and-disputes.md) |
+| Refunding a transfer to the address the payment signature shows | That is Fianto's one-time address. Ask the payer where to send it |
+| Telling a payer they can send from any network | Only USDC on Solana. Other networks or tokens cannot be recovered |

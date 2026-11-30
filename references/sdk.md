@@ -38,7 +38,7 @@ Export names differ: `@fianto/nextjs` exports `Checkout` and `Webhooks` (capital
 |---|---|
 | A test key selects devnet by itself; key and network checks | 0.6.0 |
 | Card payments: `payment_methods`, card types, `usd` / `money`, `refundDelta`, card samples, payment, dispute and invoice callbacks | 0.7.0 |
-| `transfer.refund_due`: `onTransferRefundDue`, its type, `sampleEvent('transfer.refund_due')`, `fianto trigger transfer.refund_due`; `ErrorCode` gains `solana_pay_key_invalid` and `solana_pay_unavailable` | 0.8.0 (the next release after 0.7.0) |
+| `transfer.refund_due`: `onTransferRefundDue`, its type, `sampleEvent('transfer.refund_due')`, `fianto trigger transfer.refund_due`; `ErrorCode` gains the Scan to pay codes `solana_pay_key_invalid` and `solana_pay_unavailable` | 0.8.0 (the next release after 0.7.0) |
 
 Upgrading to 0.8.0 is a type-level change: an exhaustive `switch (event.type)` with a `never` check
 needs a `transfer.refund_due` case or a `default:`.

@@ -1,6 +1,6 @@
 ---
 name: fianto
-description: Use when someone wants to take USDC or other crypto payments, card payments into their own Stripe account, or subscriptions with Fianto (fianto.xyz), or asks how to add a Fianto checkout, pay button or webhook; when code imports @fianto/sdk, @fianto/nextjs, @fianto/express, @fianto/hono, @fianto/js, @fianto/react or @fianto/cli, or calls api.fianto.xyz; when the task is testing with test USDC on devnet, going live, refunds, disputes, a payer who paid by transfer or overpaid (transfer.refund_due), payment links, a shop, discount codes or invoices; or when debugging Fianto errors such as invalid_webhook, invalid_api_credentials, api_key_wrong_network, payment_method_unavailable, merchant_token_account_missing, BodyAlreadyParsedError or a checkout url of null.
+description: Use when someone wants to take USDC or other crypto payments, card payments into their own Stripe account, or subscriptions with Fianto (fianto.xyz), or asks how to add a Fianto checkout, pay button or webhook; when code imports @fianto/sdk, @fianto/nextjs, @fianto/express, @fianto/hono, @fianto/js, @fianto/react or @fianto/cli, or calls api.fianto.xyz; when the task is testing with test USDC on devnet, going live, refunds, disputes, a payer who paid by transfer from an exchange such as Binance, overpaid or says the money did not arrive (transfer.refund_due), scan to pay, payment links, a shop, discount codes or invoices; or when debugging Fianto errors such as invalid_webhook, invalid_api_credentials, api_key_wrong_network, payment_method_unavailable, merchant_token_account_missing, BodyAlreadyParsedError or a checkout url of null.
 metadata:
   author: fianto
   version: "0.8.0"
@@ -54,13 +54,14 @@ and card money straight to the merchant's Stripe account: Fianto never holds it.
 |---|---|
 | Accept a one-time payment on a site (Next.js, Express or Hono), end to end | references/quickstart.md |
 | Session fields, the one-time `url`, reissue, cancel, statuses, discount fields, checkout errors | references/checkout.md |
-| Card payments, the wallet, Pay by transfer, scan to pay; `payment_methods` | references/payment-methods.md |
+| Card payments, the wallet, Pay by transfer from an exchange, scan to pay; `payment_methods` | references/payment-methods.md |
+| A customer sent money from an exchange and says it did not arrive | references/payment-methods.md ("A customer says their transfer did not arrive") |
 | Sell a monthly or yearly plan; renewals, failed renewals, cancelling | references/subscriptions.md |
 | Webhook route, signatures, all 22 event types, retries, a signature that fails | references/webhooks.md |
 | Refund a payment, disputes, refund totals, a payer who overpaid or paid late by transfer | references/refunds-and-disputes.md |
 | Test without real money: devnet, test cards, the CLI, signed samples | references/testing.md |
 | Go live: checklist, reliability, monitoring | references/production.md |
-| Sell with no code: payment links, a shop, community access, discount codes | references/no-code.md |
+| Sell with no code: payment links, a shop, Telegram or Discord community access, discount codes | references/no-code.md |
 | Invoices and receipts: invoice a client, read documents and PDFs from the API | references/invoices.md |
 | Account, approval, API keys, webhook URL, dashboard settings, env vars | references/setup.md |
 | SDK packages, client options, browser button, React, amount helpers | references/sdk.md |

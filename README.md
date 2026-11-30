@@ -47,7 +47,8 @@ sandbox with test USDC.
 - A checkout route, pay button and webhook route for Next.js, Express, Hono (Node or Cloudflare
   Workers), React or a plain HTML page
 - Subscriptions: recurring prices, renewals, failed renewals, cancelling; by crypto or card
-- Card payments beside crypto, Pay by transfer and its `transfer.refund_due` event, refund totals
+- Card payments beside crypto, scan to pay, Pay by transfer from an exchange and its
+  `transfer.refund_due` event, refund totals
 - Invoices and receipts, and the events of payment links and shops
 
 **Test and ship**
@@ -71,6 +72,8 @@ After installing, ask your agent:
 > How do I test this without real money?
 
 > A customer paid by transfer from an exchange and sent too much. What do I do?
+
+> A customer sent money from Binance and says it didn't arrive.
 
 > My Express webhook returns 500 BodyAlreadyParsedError. Fix it.
 
@@ -108,10 +111,10 @@ environment.
 └── references/
     ├── quickstart.md            # a one-time payment end to end in Next.js, Express or Hono
     ├── checkout.md              # session fields, the one-time url, reissue, cancel, statuses, discount fields
-    ├── payment-methods.md       # crypto wallet, card through Stripe, Pay by transfer, payment_methods
+    ├── payment-methods.md       # wallet, card through Stripe, Pay by transfer, scan to pay, a transfer that did not arrive
     ├── subscriptions.md         # recurring prices, renewals, failures, cancelling, card subscriptions
     ├── webhooks.md              # the route, URL check, signatures, 22 event types, retries, failing signatures
-    ├── refunds-and-disputes.md  # card and crypto refunds, disputes, refund totals, transfer.refund_due
+    ├── refunds-and-disputes.md  # card and crypto refunds, disputes, refund totals, Transfer refunds
     ├── testing.md               # devnet (Test mode), before approval, test cards, the CLI
     ├── production.md            # go-live checklist, switching to Live mode, reliability, monitoring
     ├── no-code.md               # payment links, shop, community access, coupons, the Shop application

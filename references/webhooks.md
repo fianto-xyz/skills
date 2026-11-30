@@ -99,7 +99,7 @@ Your receiver checks the timestamp (300 seconds by default). Keep the server clo
 | `invoice.payment_recorded` | A transfer the merchant recorded was applied to an invoice |
 | `invoice.voided` | The merchant voided an open invoice or payment request |
 | `credit_note.issued` | A credit note was issued against an invoice |
-| `transfer.refund_due` | A Pay by transfer payer is owed money back. Once per refund item |
+| `transfer.refund_due` | A Pay by transfer payer is owed money back. Once per refund item (https://docs.fianto.xyz/merchants/pay-by-transfer.md) |
 | `test.event` | You asked for it (API, CLI or dashboard). `data` is only a message |
 
 There is **no** `payment.succeeded`, `payment.completed`, `payment.failed` or `charge.*`. Answer 2xx

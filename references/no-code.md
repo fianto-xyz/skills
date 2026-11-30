@@ -19,7 +19,7 @@ sales into your code · Common mistakes
 |---|---|
 | Sell one price, share a link in chat, email or social posts | A payment link |
 | A small store page with several products, delivery messages and emails to buyers | A shop at `<name>.fianto.xyz` |
-| Give buyers a Telegram or Discord seat | A shop product with community access |
+| Give buyers a Telegram or Discord seat | A shop product or a payment link with community access |
 | Bill one client for work done | An invoice (invoices.md) |
 | Checkout on your own site or app | The API (quickstart.md) |
 
@@ -48,7 +48,9 @@ What to know:
   passed), Full (limit reached). Only Open takes payments. You close and reopen a link; you cannot
   delete it.
 - There is no cart and no quantity. To charge another amount, make a new link.
-- Fianto sends the payer no email about a link payment.
+- Fianto sends the payer no email about a crypto payment through a link. A one-time card payment
+  gets a receipt email ("Receipt: <amount> to <merchant>").
+- A link can come with community access (below).
 - Payment links work on devnet too (Test mode), even before approval once a test wallet is set.
   Before approval a link cannot send payers to the merchant's site after payment.
 - Limits: 1,000 links that are not closed, 10,000 in all.
@@ -71,11 +73,24 @@ paying (a message and link, a code from a list, a Telegram or Discord seat). The
 
 ## Community access
 
-A shop product can come with a seat in a Telegram group or channel, or a Discord role. The merchant
-connects the community under **Shop** → **Communities** (after approval), then ticks it on the
-products that open it. Fianto's bot lets each paying buyer in and takes the seat or role back when
-the buyer's subscription ends. The docs state it works only for products bought in the shop: a
-payment link payment or a checkout session your code creates gives no community access.
+A shop product or a payment link can come with a seat in a Telegram group or channel, or a Discord
+role. Fianto's bot lets each paying buyer in, and takes the seat or role back when the buyer's
+subscription ends (a one-time payment's access does not end unless the merchant removes the member).
+
+**Steps (merchant, dashboard, after approval):**
+
+1. Sidebar **Tools** → **Communities** → **Connect Telegram** (a supergroup or channel where the
+   merchant is owner, or an admin who can invite and ban users) or **Connect Discord** (a server
+   they can add a bot to, then the roles they sell).
+2. Tick the community on each shop product that opens it, or on a payment link: **Advanced options**
+   → "Community access" when creating it, or **Edit** on an existing link. At most 10 per link.
+3. After paying, the buyer sees "Your communities" on the receipt with **Join on Telegram** or
+   **Join Discord**. Shop buyers who gave an email get the Join line in Fianto's email; a card payment
+   through a link gets a receipt email with a Join link (only the newest one works). Wallet payers
+   can also join from the purchase in the payer portal.
+
+A checkout session your own code creates gives **no** community access. Community access is not
+available in Test mode.
 
 ## Discount codes (coupons)
 
@@ -131,4 +146,4 @@ webhook. The `plink_` prefix means a link payment only on the Shop application's
 - Looking for shop or link sales with your own application's keys. Use the Shop application's
   webhook.
 - Promising a coupon API, a payment-link API or a custom shop domain. None exists.
-- Expecting community access from a payment link or an API checkout.
+- Expecting community access from an API checkout. Only shop products and payment links give it.

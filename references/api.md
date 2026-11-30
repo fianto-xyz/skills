@@ -100,7 +100,10 @@ after the payment expired, about 60–90 s in the wallet; nothing sent), 422 `tr
 (Fianto simulated the signed payment, it would have failed on Solana; nothing sent). The session stays
 open and the payer presses Pay again; your server needs no handling for them. Also 409
 `gateway_not_offered` ("This checkout session does not offer that way to pay. Choose another one."),
-answered on the checkout page's build, never on create.
+answered on the checkout page's build, never on create. Scan to pay adds two codes answered to the
+payer's wallet, never to your server: 409 `solana_pay_unavailable` (the session is a subscription)
+and 404 `solana_pay_key_invalid` (a malformed or unknown code, or one from a reissued link). Both are
+in `ErrorCode` from SDK 0.8.0.
 
 ### SDK error classes
 
