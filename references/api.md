@@ -1,7 +1,13 @@
 # v1 API: auth, errors, idempotency, pagination, rate limits
 
 Live pages: https://docs.fianto.xyz/developers/overview.md,
-`/developers/{authentication,errors,idempotency,pagination-and-rate-limits}.md`
+`/developers/{authentication,errors,idempotency,pagination-and-rate-limits,invoices}.md`
+
+Use this file when you call the API over HTTP, read an error, or plan retries. With the SDK most of
+this is handled for you (sdk.md).
+
+Contents: Basics · The 23 endpoints · Authentication · Error body · SDK error classes ·
+Idempotency · Pagination and filters · Rate limits · Common mistakes
 
 ## Basics
 
@@ -160,15 +166,34 @@ export async function createWithRecovery(params: CheckoutSessionCreateParams) {
 | 409 `idempotency_request_in_progress` | Retry with the same key in a few seconds (SDK does) |
 | 409 `idempotency_response_unreadable` | Already done; read the resource (e.g. `GET /v1/orders/lookup?order_id=`) before resending under a new key |
 
-## Pagination
+## Pagination and filters
 
 Lists answer `{ items, next_cursor }`; `limit` 1–100 (default 20), `cursor` = previous `next_cursor`.
 Orders/payments/subscriptions/products/prices use numeric cursors (a full last page still returns a
-cursor; stop on an empty page or `null`). Events use `evt_…` cursors and end with `null`. The SDK's
-`for await` handles both.
+cursor; stop on an empty page or `null`). Events use `evt_…` cursors and end with `null`. Invoices use `fian_inv_…` cursors (`null` on the last
+page; an unknown one is 400 `cursor_invalid`). The SDK's `for await` handles orders to events.
+
+| List | Filters |
+|---|---|
+| `GET /v1/orders` | `status` (`PENDING`, `PAID`, `EXPIRED`, `ALL`), `customer_reference`, `created_gte`, `created_lte` |
+| `GET /v1/payments` | `status` (`PROCESSING`, `CONFIRMED`, `SUCCEEDED`, `FAILED`, `ALL`), `created_gte`, `created_lte` |
+| `GET /v1/subscriptions` | `status` (`ACTIVE`, `PAST_DUE`, `ENDED`, `ALL`), `customer_reference`, `order_id` |
+| `GET /v1/products` | `status` (`ACTIVE`, `ENDED`, `ALL`) |
+| `GET /v1/prices` | `status`, `product_id`, `type` (`ONE_TIME`, `RECURRING`), `interval` (`MONTH`, `YEAR`) |
+| `GET /v1/events` | `type` |
+| `GET /v1/invoices` | invoices.md |
+
+To find one order by your own id: `GET /v1/orders/lookup?order_id=…` (`fianto.orders.retrieveByOrderId`).
 
 ## Rate limits
 
 300 req/min per IP; 120 writes + 600 reads/min per application; 300 writes/min per merchant; 10 test
 events/hour per application (shared with the dashboard button). Over → 429 `rate_limited` +
 `Retry-After`.
+
+## Common mistakes
+
+- A `Bearer` header or an `X-App-Id` header. Use HTTP Basic `app_id:app_secret`.
+- A POST without `Idempotency-Key`, or a retry with a new key (the create then returns `url: null`).
+- Branching on `message`. Branch on `code`, and treat unknown codes by HTTP status.
+- Looking for a refund, payout, customer or payment-link endpoint. There is none.

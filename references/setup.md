@@ -1,98 +1,117 @@
-# Setup: from zero to working credentials
+# Setup: account, approval, keys and dashboard settings
 
 Live pages: https://docs.fianto.xyz/merchants/create-account.md,
-`/merchants/{set-up-your-business,review-and-approval,developers-settings,products-and-prices}.md`,
-`/get-started/do-i-need-a-developer.md`
+https://docs.fianto.xyz/merchants/set-up-your-business.md, https://docs.fianto.xyz/merchants/review-and-approval.md,
+https://docs.fianto.xyz/merchants/developers-settings.md, https://docs.fianto.xyz/merchants/products-and-prices.md,
+https://docs.fianto.xyz/merchants/card-payments.md, https://docs.fianto.xyz/developers/authentication.md
 
-The merchant does steps 1–4 (in the dashboard at merchant.fianto.xyz, plus one USDC transfer from a
-wallet); an agent cannot do them. If a
-developer's credentials are missing, walk them through the step they are on.
+The merchant does every step here in the dashboard at merchant.fianto.xyz. An agent cannot. When a
+developer's credentials are missing, find the step they are on and walk them through it.
 
-## Check what is already in place
+Contents: Check what is in place · 1 Create the account · 2 Set up the business · 3 Review ·
+4 Before the first sale · Dashboard settings an integrator touches · Environment variables ·
+Common mistakes
+
+## Check what is in place
 
 ```bash
-# All three present in the server's environment?
+# Are the three variables set in this shell?
 node -e "for (const k of ['FIANTO_APP_ID','FIANTO_APP_SECRET','FIANTO_WEBHOOK_SECRET']) console.log(k, process.env[k] ? 'set' : 'MISSING')"
-
-# Keys valid, and is the webhook URL verified? (the CLI reads the shell, so export the variables first)
+# Are the keys valid, and is the webhook URL verified?
 npx @fianto/cli whoami
 ```
 
-`whoami` prints the application and app id, the merchant's name, and the webhook status and URL (or
-`not configured`). A 401 `invalid_api_credentials` means wrong, revoked or expired keys, keys from another deployment
-(`FIANTO_BASE_URL`), a disabled application, or an account that is not approved and active. A valid live key on devnet or a valid test key on mainnet is 401 `api_key_wrong_network`.
+`whoami` prints the application, the merchant's name, and the webhook URL and status (or `not
+configured`).
+
+- 401 `invalid_api_credentials`: wrong, revoked or expired keys, a disabled application, or an
+  account that is not approved and active.
+- 401 `api_key_wrong_network`: a live key sent to devnet, or a test key to mainnet.
+- 403 `merchant_not_approved` on devnet: the account is not approved yet; `whoami` waits for
+  approval (testing.md).
 
 ## 1. Create the account
 
-Email + password (12–128 chars, at least two of lowercase, uppercase, digits, symbols; a password found in
-public breach lists is refused) → a 6-digit emailed code (valid 10 minutes, 5 tries). The account
-exists only once the code is entered. Code emails are rate-limited and not guaranteed.
+Email and password (12 to 128 characters, at least two kinds of lowercase, uppercase, digits or
+symbols; a password found in a public breach list is refused), then a 6-digit code sent by email
+(valid 10 minutes, 5 tries).
 
-## 2. Set up the business (four steps on the setup page)
+## 2. Set up the business (four steps)
 
-1. **Who gets paid**: "A registered company", "A business, not registered" or "Just me", plus
-   the profile. The display name becomes the name payers see on checkout once approved.
-2. **Two-factor sign-in** (required, cannot be turned off): authenticator app + 10 recovery codes shown once.
-3. **The wallet you get paid to** (the receiving wallet): sign a message (free, moves nothing) with a Solana wallet that can sign
-   messages. One wallet cannot serve two merchants. **Choose a long-term wallet**: every subscription
-   started while this is the receiving wallet pays it on chain until that subscription ends, even
-   after a later wallet change.
-4. **Submit for review**: details freeze; a submission cannot be withdrawn.
+1. **Who gets paid**: a registered company, a business that is not registered, or "Just me", plus
+   the profile. The display name is what payers see on checkout.
+2. **Two-factor sign-in**: an authenticator app, and 10 recovery codes shown once. Required.
+3. **The wallet you get paid to** (the receiving wallet): connect a Solana wallet and sign a message.
+   Nothing is sent. Choose a long-term wallet: every subscription started while it is the receiving
+   wallet keeps paying it until that subscription ends.
+4. **Submit for review**. The details freeze.
 
 ## 3. Review
 
 | Status | Means |
 |---|---|
 | `SETUP` | Filling in the steps |
-| `IN_REVIEW` | Submitted; details frozen. No review time is promised |
+| `IN_REVIEW` | Submitted. No review time is promised |
 | `CHANGES_REQUESTED` | Read the note, update, submit again |
-| `APPROVED` | Can create applications, products and take payments |
-| `REJECTED` | Final; write to support@fianto.xyz if it is a mistake |
+| `APPROVED` | Live keys, products and real payments |
+| `REJECTED` | Final. Write to support@fianto.xyz if it is a mistake |
 
-Until approval the dashboard (Live mode) refuses data and products (`merchant_not_approved`) and has no live keys:
-on mainnet every key answers 401. In Test mode the merchant can already create test keys and try devnet, on part
-of the API (testing.md). Decision emails are best effort; the setup page is the truth.
+Before approval, Live mode shows empty lists and refuses changes, and there are no live keys. Test
+mode already works on part of devnet (testing.md). Decision emails are best effort; the setup page is
+the truth.
 
 ## 4. Before the first sale
 
-- The receiving wallet needs a **USDC token account**: send it any amount of USDC once, or creating a
+- **USDC token account.** Send the receiving wallet any amount of USDC once. Without it, creating a
   checkout fails with 422 `merchant_token_account_missing`.
-- **Create an application** (Developers → New API key; password + 2FA code). Copy the app id
-  (`fian_app_…`) and secret (`fian_sk_live_…`) straight away — the secret is shown once. Limits: 10
-  active, 100 total.
-- **Products and prices** (only for `price_id` sessions and subscriptions): Products → New product.
-  Billing "One time", "Every month" or "Every year" (a recurring price is every 30 or 365 days). Prices are never
-  edited: to change one, add a new price for new buyers and keep the old one active while its
-  subscribers should keep paying. Ending a recurring price (**End price**; **End product** ends every
-  price on the product) cancels each of its active subscribers at the end of their paid period and cannot be
-  undone: do it only to stop those subscriptions (subscriptions.md). Copy the `fian_price_…` "Price ID, for your server" (**Copy price ID**). Limits: 20 active
-  prices per product, 200 prices per product, 1,000 products (nothing is ever deleted).
-- **Webhook URL**: after the webhook route is deployed, Developers → the API key → **Webhook** →
-  **Add** → "URL we post to" (the `https` URL) → **Save URL** (password and code); fianto then sends the
-  verification request. Then **Show signing secret** → `FIANTO_WEBHOOK_SECRET` → restart → **Verify
-  again** if the first check failed. The status reads **Pending**, then **Active** once verified; a
-  **Send test event** button appears once it is Active. Webhooks open only once the merchant is
-  approved ("Webhooks open once Fianto approves your business.").
+- **API key.** **Developers** → **New API key** → a name → password and code. Copy the app id
+  (`fian_app_…`) and the live secret (`fian_sk_live_…`) at once: the secret is shown only once.
+  Limits: 10 active, 100 in all.
+- **Products and prices** (only for `price_id` sessions, subscriptions, payment links and the shop):
+  **Products** → **New product**, billing "One time", "Every month" or "Every year" (every 30 or 365
+  days). Copy the price id with **Copy price ID**. Prices are never edited: add a new price instead.
+  Ending a recurring price cancels its subscribers at the end of their period and cannot be undone.
+- **Webhook URL**, once the route is deployed: the API key's page → **Webhook** card → **Add**
+  beside **URL we post to** → **Save URL** (password and code). Then **Show signing secret** → put
+  `whsec_…` in `FIANTO_WEBHOOK_SECRET` → restart → **Verify again** if the first check failed. The
+  status reads **Pending**, then **Active**. Webhooks open only after approval.
+
+## Dashboard settings an integrator touches
+
+| Where | What |
+|---|---|
+| Sidebar **Mode** picker | "Live mode" (Solana mainnet, real USDC) or "Test mode" (Solana devnet, test USDC). Keys, webhook URLs, products and Stripe keys are set per mode |
+| **Developers** → **API keys** tab | The keys list: name, App ID, last characters of the secret, webhook status |
+| **Developers** → **Build with an agent** tab | The command or prompt that adds this skill to a coding agent |
+| **Developers** → **Call the API** tab | A summary of how to open a checkout, the events and the routes |
+| An API key's page → **Secret** | **Roll secret**, **Create test key** (Test mode), **Create live key** (after approval) |
+| An API key's page → **Webhook** | URL, **Show signing secret**, **Roll signing secret**, **Send test event** (when Active), **Verify again** |
+| An API key's page → **Deliveries** | Each delivery and its status; **Deliver again** |
+| An API key's page → **Disable** | Permanent: revokes its secrets, stops its webhook, cancels pending deliveries. Ask the user first |
+| Settings → **Payment methods** | **Cards through Stripe** (connect the merchant's Stripe account, tick **Card payments**, **Card subscriptions**) |
+| Settings → **Invoices** | Who issues invoices, legal details, numbering, tax (invoices.md) |
+
+Rolling a secret: "The old secret" offers "Stop the old one now" (preselected), "Keep the old one for
+1 hour" or "Keep the old one for 24 hours". Pick a grace period unless the secret leaked. At most two
+secrets of each network are valid at once. Rolling one network's secret never touches the other.
 
 ## Environment variables
 
-| Variable | Where it comes from | Used by |
+| Variable | From | Used by |
 |---|---|---|
-| `FIANTO_APP_ID` | Application page | `new Fianto()`, route helpers, CLI |
-| `FIANTO_APP_SECRET` | Shown once at create / roll | same — server only |
-| `FIANTO_WEBHOOK_SECRET` | **Show signing secret** (after a URL is set) | webhook handler, CLI `trigger`/`events tail`/`sign` |
-| `FIANTO_BASE_URL` | Only for a self-hosted or local fianto backend | SDK, CLI |
-| `FIANTO_NETWORK` | Optional: `devnet` for the test-USDC sandbox, with a `fian_sk_test_…` secret (default: the key's network (0.6.0+); older: mainnet) | SDK, CLI |
+| `FIANTO_APP_ID` | The API key's page | SDK, route helpers, CLI |
+| `FIANTO_APP_SECRET` | Shown once when created or rolled | The same. Server only |
+| `FIANTO_WEBHOOK_SECRET` | **Show signing secret**, after a URL is set | Webhook handler; CLI `trigger`, `events tail`, `sign` |
+| `FIANTO_NETWORK` | Optional: `devnet` or `mainnet`. Default: the key's network (SDK and CLI 0.6.0+) | SDK, CLI |
+| `FIANTO_BASE_URL` | Only for a self-hosted or local Fianto backend. No `/v1` at the end | SDK, CLI |
 
-Next.js reads `.env.local` itself. Node (Express, Hono) needs `node --env-file=.env` (Node ≥20.6) or
-`dotenv`. Cloudflare Workers: Worker secrets, read from `c.env`. The CLI reads only exported shell
-variables or flags.
+Next.js reads `.env.local`. Node (Express, Hono) needs `node --env-file=.env` (Node 20.6+) or
+`dotenv`. Cloudflare Workers use Worker secrets from `c.env`. The CLI reads only exported shell
+variables or flags. Keep `.env*` in `.gitignore`.
 
-## What needs code and what does not
+## Common mistakes
 
-Selling from the merchant's own site or app needs code: every such checkout starts as a session the
-merchant's server creates. Without code the dashboard sells through a shop, payment links or written
-invoices (concepts.md). Dashboard-only (no API): account and security, products and prices (the API
-only reads them), shops, payment links, writing invoices, customers, the Overview and Needs attention
-pages, CSV exports, webhook URL and redelivery, wallet changes, Stripe and card settings, card refunds
-and disputes.
+- Putting the secret in a `NEXT_PUBLIC_*` or `VITE_*` variable. It would ship to every visitor.
+- Using the mainnet webhook secret on the devnet route (each mode has its own).
+- Forgetting the USDC token account on the receiving wallet (on devnet too, with test USDC).
+- Expecting webhooks or live keys before approval.

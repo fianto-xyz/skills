@@ -1,24 +1,47 @@
 # SDK packages and framework wiring
 
 Live pages: https://docs.fianto.xyz/developers/sdks/overview.md and the per-package pages
-`/developers/sdks/{sdk,nextjs,express,hono,js,react}.md`, https://docs.fianto.xyz/developers/card-payments.md,
-https://docs.fianto.xyz/developers/examples.md (the SDK repo's `examples/` apps: Next.js subscription, Express one-time; no Hono example)
+https://docs.fianto.xyz/developers/sdks/sdk.md, `/developers/sdks/{nextjs,express,hono,js,react}.md`,
+https://docs.fianto.xyz/developers/examples.md (the SDK repo's `examples/` apps: a Next.js subscription and an
+Express one-time payment; no Hono example)
 
-All packages are TypeScript, ESM + CommonJS (CLI: ESM only), Node.js ≥ 20.3. They share one version;
-card payments (`payment_methods`, the rail unions, `usd` / `money`, `refundDelta`, card samples) need
-0.7.0 or later.
+Use the SDK. It gets the raw body, the signature check, the URL check, the same-origin check and the
+link reissue right. A hand-written `fetch` and HMAC usually gets one of them wrong.
+
+Contents: Packages · Versions · Fianto client · Amounts · Checkout route helper · Express · Hono ·
+Browser (`@fianto/js`) · React · Common mistakes
+
+## Packages
+
+All packages are TypeScript, ESM and CommonJS (the CLI is ESM only), Node.js 20.3 or later. They
+release together at one version.
 
 | Package | For | Runs on | Peer |
 |---|---|---|---|
-| `@fianto/sdk` | API client; `/webhooks` (verify/sign); `/handlers` (framework-free route handlers) | server | — |
-| `@fianto/nextjs` | `Checkout()`, `Webhooks()` App Router handlers | server | `next` ≥15 |
-| `@fianto/express` | `checkout()`, `webhooks()` middleware | server (Node) | `express` ≥4 |
-| `@fianto/hono` | `checkout()`, `webhooks()` handlers | server (Node, Workers, Bun, Deno*) | `hono` ≥4 |
-| `@fianto/js` | `openCheckout`, `redirectToCheckout`, `fetchCheckoutSession`, `focusCheckout`, `<fianto-button>` | browser | — |
-| `@fianto/react` | `FiantoButton`, `useCheckout` (re-exports `fetchCheckoutSession` + errors) | browser | `react` ≥19 |
-| `@fianto/cli` | `fianto` command (see testing.md) | dev machine / CI | — |
+| `@fianto/sdk` | API client; `/webhooks` (verify, sign, samples, `refundDelta`); `/handlers` (framework-free route handlers) | server | none |
+| `@fianto/nextjs` | `Checkout()`, `Webhooks()` App Router handlers | server | `next` 15+ |
+| `@fianto/express` | `checkout()`, `webhooks()` middleware | server (Node) | `express` 4+ |
+| `@fianto/hono` | `checkout()`, `webhooks()` handlers | server (Node, Workers, Bun, Deno*) | `hono` 4+ |
+| `@fianto/js` | `openCheckout`, `redirectToCheckout`, `fetchCheckoutSession`, `focusCheckout`, `<fianto-button>` | browser | none |
+| `@fianto/react` | `FiantoButton`, `useCheckout` (re-exports `fetchCheckoutSession` and errors) | browser | `react` 19+ |
+| `@fianto/cli` | The `fianto` command (testing.md) | your machine or CI | none |
 
-\*CI tests on Node.js 22 and 24 and smoke-tests on 20.3.0; the other runtimes are designed for but untested.
+\*CI tests Node.js 22 and 24 and smoke-tests 20.3.0. The other runtimes are designed for but not
+tested.
+
+Export names differ: `@fianto/nextjs` exports `Checkout` and `Webhooks` (capital letter);
+`@fianto/express` and `@fianto/hono` export `checkout` and `webhooks` (lowercase).
+
+## Versions
+
+| Feature | Needs |
+|---|---|
+| A test key selects devnet by itself; key and network checks | 0.6.0 |
+| Card payments: `payment_methods`, card types, `usd` / `money`, `refundDelta`, card samples, payment, dispute and invoice callbacks | 0.7.0 |
+| `transfer.refund_due`: `onTransferRefundDue`, its type, `sampleEvent('transfer.refund_due')`, `fianto trigger transfer.refund_due`; `ErrorCode` gains `solana_pay_key_invalid` and `solana_pay_unavailable` | 0.8.0 (the next release after 0.7.0) |
+
+Upgrading to 0.8.0 is a type-level change: an exhaustive `switch (event.type)` with a `never` check
+needs a `transfer.refund_due` case or a `default:`.
 
 Install per stack:
 
@@ -47,10 +70,10 @@ const fianto = new Fianto(); // FIANTO_APP_ID, FIANTO_APP_SECRET, optional FIANT
 | `appSecret` | `FIANTO_APP_SECRET` | required (`fian_sk_live_…` mainnet, `fian_sk_test_…` devnet), server only |
 | `baseUrl` | `FIANTO_BASE_URL` | `https://api.fianto.xyz` (https except `localhost`, `127.0.0.1`, `[::1]`; **without** `/v1`) |
 | `network` | `FIANTO_NETWORK` | the key's network (0.6.0+; older: `'mainnet'`): a `fian_sk_test_` secret selects `'devnet'`, else `'mainnet'`; `'devnet'` = sandbox at `https://devnet-api.fianto.xyz` (`DEVNET_BASE_URL`), test USDC, takes only a test key. Other value throws `Invalid network: expected "mainnet" or "devnet".`. `baseUrl` wins |
-| `timeoutMs` | — | 30000 per attempt |
-| `maxRetries` | — | 2 (0–10) |
-| `fetch` | — | global `fetch` |
-| `dangerouslyAllowBrowser` | — | `false`; `new Fianto()` throws in a browser. Never set it: there is no publishable key |
+| `timeoutMs` | none | 30000 per attempt |
+| `maxRetries` | none | 2 (0–10) |
+| `fetch` | none | global `fetch` |
+| `dangerouslyAllowBrowser` | none | `false`; `new Fianto()` throws in a browser. Never set it: there is no publishable key |
 
 - Key checks (0.6.0+): a `network` that contradicts the key's prefix, or a known key with the other network's host (`api.fianto.xyz` / `devnet-api.fianto.xyz`), throws a `FiantoError` locally; custom hosts are unchecked. Older SDKs: set `network: 'devnet'` for a test key. The API answers a valid key on the wrong network with 401 `api_key_wrong_network`.
 
@@ -71,6 +94,8 @@ fianto.events.retrieve(id) / list(params?)
 fianto.webhookEndpoint.sendTestEvent()
 ```
 
+There is no invoices resource: call `/v1/invoices` over HTTP (invoices.md).
+
 Per-call options (last argument): `idempotencyKey`, `timeoutMs`, `signal`, `maxRetries`. For
 `retrieve`, `checkoutSessions.cancel`, `reissueLink`, `application.retrieve`, `sendTestEvent` the
 options come **after** an empty params object: `fianto.checkoutSessions.cancel(id, {}, { idempotencyKey })`.
@@ -78,7 +103,9 @@ options come **after** an empty params object: `fianto.checkoutSessions.cancel(i
 `list()` returns a `PagePromise`: `await` → `{ items, next_cursor }`; `for await (const x of
 fianto.orders.list({ limit: 100 }))` walks every item.
 
-Amounts helpers — no floating point. Amounts come back as 6-decimal base units of the record's
+## Amounts
+
+No floating point. Amounts come back as 6-decimal base units of the record's
 `currency`: `"USDC"` for crypto, `"USD"` for card.
 
 ```ts
@@ -143,40 +170,14 @@ this checkout."), the 503 answers `checkout_busy`, `service_busy` and `subscript
 `Retry-After`), and the validation codes for your own params (`validation_failed`, `url_insecure`,
 `amount_or_price_required`, `amount_out_of_range`, `amount_not_allowed`, `expires_at_out_of_range`,
 `mode_not_supported`, `price_id_required`, `price_not_found`, `price_ended`, `product_ended`,
-`price_not_recurring`, `price_type_mismatch`). Everything else — 401 (wrong keys, or an account not
-approved and active), any 403, any other 5xx — reaches the browser as 500 `internal_error`; only
+`price_not_recurring`, `price_type_mismatch`). Everything else (401 for wrong keys or an account not
+approved and active, any 403, any other 5xx) reaches the browser as 500 `internal_error`; only
 `onError` shows the real cause.
 
-## Next.js (App Router)
+## Next.js
 
-```ts
-// app/api/checkout/route.ts
-import { Checkout } from '@fianto/nextjs';
-
-const PRICES: Record<string, { amount: string; description: string }> = {
-  beans: { amount: '10.00', description: 'Coffee beans, 1 kg' },
-};
-
-export const POST = Checkout({
-  createSession: async (request) => {
-    const body = (await request.json().catch(() => null)) as { item?: string } | null;
-    const price = body?.item ? PRICES[body.item] : undefined;
-    if (!price) return new Response('Unknown item', { status: 400 });
-    return {
-      mode: 'payment',
-      order_id: `order_${crypto.randomUUID()}`, // use your own order's id
-      amount: price.amount,
-      description: price.description,
-      success_url: 'https://shop.example/thank-you',
-      cancel_url: 'https://shop.example/cart',
-    };
-  },
-  onError: (error) => console.error('fianto checkout failed', error),
-});
-```
-
-Webhook route: see SKILL.md / webhooks.md. `.env.local` is read by Next automatically. Components
-using `FiantoButton` / `useCheckout` must be client components (`'use client'`).
+See quickstart.md for the full checkout route, button and webhook route. Components that use
+`FiantoButton` or `useCheckout` must be client components (`'use client'`).
 
 ## Express
 
@@ -191,7 +192,7 @@ app.use(express.json()); // AFTER the fianto routes, or scoped: app.use('/api/ot
 app.listen(3000);
 ```
 
-- Both fianto routes need the untouched body → mount **before** any body parser. `express.raw()` on
+- Both Fianto routes need the untouched body → mount **before** any body parser. `express.raw()` on
   the route does not rescue a route behind a global parser (`BodyAlreadyParsedError`, 500).
 - `createSession` gets a fetch `Request` plus `{ req, res }` (so `req.user` is available). Never send
   through `res`.
@@ -237,7 +238,7 @@ import { fetchCheckoutSession, openCheckout } from '@fianto/js';
 const status = document.querySelector('#status')!; // e.g. <p id="status" role="status">
 
 document.querySelector('#pay')?.addEventListener('click', () => {
-  // Call synchronously in the click handler — no await/setTimeout before it (popup blockers).
+  // Call it directly in the click handler: no await or setTimeout before it (popup blockers).
   openCheckout({
     session: () => fetchCheckoutSession('/api/checkout', { body: { item: 'beans' } }),
     fallback: 'redirect', // default: popup blocked → full-page redirect
@@ -256,7 +257,7 @@ document.querySelector('#pay')?.addEventListener('click', () => {
 - If the page sends `Cross-Origin-Opener-Policy`, use `same-origin-allow-popups` (with `same-origin`
   the result is `closed`/`unreachable` while the payer may still be paying).
 
-Result `status`: `succeeded` (payer's tx **confirmed** — not proof of payment), `canceled`,
+Result `status`: `succeeded` (the payer's transaction is **confirmed**: not proof of payment), `canceled`,
 `expired`, `closed` (**unknown**; `reason`: `closed_by_payer`, `unreachable`, `superseded`,
 `returned_from_redirect`).
 
@@ -316,3 +317,12 @@ directly in `onClick` (never after an `await` or in `useEffect`). `open()` never
 `error` and resolves `undefined`.
 
 No provider, no key: the server creates the session.
+
+## Common mistakes
+
+- `new Fianto()` in browser code. It throws; never add `dangerouslyAllowBrowser: true`.
+- `import { webhooks } from '@fianto/nextjs'` (lowercase). Next.js exports `Webhooks`.
+- `instanceof` checks on errors in an app that loads the SDK as both ESM and CommonJS. Use
+  `isFiantoError(err, ErrorCode.X)`.
+- Calling `open()` after an `await` or in `useEffect`. Popup blockers stop it.
+- Mixing `@fianto/*` versions. Keep them on one version.

@@ -1,9 +1,8 @@
-# fianto agent skill
+# Fianto agent skill
 
 An [Agent Skill](https://agentskills.io) that teaches coding agents (Claude Code, Cursor, Codex,
-OpenCode, GitHub Copilot, Windsurf and others) to build on [fianto](https://docs.fianto.xyz), the
-hosted checkout for **USDC on Solana** and for cards paid into the merchant's own Stripe account,
-correctly the first time.
+OpenCode, GitHub Copilot, Windsurf and others) to build on [Fianto](https://docs.fianto.xyz): a
+hosted checkout for **USDC on Solana**, and for cards paid into the merchant's own Stripe account.
 
 ```bash
 npx skills add fianto-xyz/skills
@@ -11,94 +10,93 @@ npx skills add fianto-xyz/skills
 
 ## Why this exists
 
-fianto is new, so coding agents have never seen its API. Asked to "add fianto payments", an agent
-without this skill guesses: it invents a `Bearer` header, a `payment.succeeded` event, a
-`/v1/checkout/sessions` path and decimal webhook amounts. It skips the webhook URL's verification
-challenge, so the integration never receives an event. With the skill loaded, the same agents write
-the integration with the official `@fianto/*` SDKs, fulfil only from verified webhooks, and handle
-the parts that are easy to miss: the one-time checkout `url`, idempotency keys, confirmed vs
-finalized, and "closed" meaning *unknown*, never *not charged*.
+Fianto is new, so coding agents have not seen its API. Without this skill, an agent asked to "add
+Fianto payments" guesses. It invents a `Bearer` header, a `payment.succeeded` event, a
+`/v1/checkout/sessions` path and decimal webhook amounts. It skips the webhook URL check, so the
+integration never receives an event.
 
-## How fianto works, in one picture
+With the skill, the agent uses the official `@fianto/*` SDKs, fulfils orders only from verified
+webhooks, and handles the parts that are easy to miss: the checkout `url` that comes back once,
+idempotency keys, confirmed versus finalized, and a closed popup meaning "unknown", never "not
+charged".
 
-A crypto payment:
+The skill is written for people new to Fianto and to crypto payments. It explains each term the
+first time it appears, and each task file starts with the steps to take.
+
+## How a payment works
 
 ```
-Payer clicks Pay ──► your server creates a checkout session (secret key, server only)
-        │
-        ▼
-fianto's hosted checkout ── payer's wallet signs ONE transaction:
-        │                     price ─────────────► merchant's wallet
-        │                     service fee + network fee (if > 0) ► fianto
-        ▼
-confirmed  ──► payer sees "Payment complete"
-finalized  ──► order PAID ──► signed webhook `order.paid` ──► your server fulfils
+Payer clicks Pay -> your server creates a checkout session (app secret, server only)
+        |
+Fianto's checkout page -> the payer's wallet signs ONE transaction:
+        |                    price -> merchant's wallet
+        |                    service fee + network fee (when above zero) -> Fianto
+        v
+confirmed -> the payer sees "Payment received"
+finalized -> order PAID -> signed webhook order.paid -> your server fulfils
 ```
 
-A crypto payment is non-custodial: nothing is held in between. Once the merchant connects their own
-Stripe account and turns card payments on, a payer can pay by card instead: the money goes into the
-merchant's Stripe account, fianto takes no fee on it, and the same `order.paid` arrives once Stripe
-reports the checkout paid. A card payment can be refunded in the dashboard and disputed by the
-cardholder; the v1 API has no refund endpoint, and `payment.refunded` / `payment.disputed` tell your
-server. One-time payments and 30/365-day subscriptions, and a devnet sandbox (test USDC, Stripe test
-keys). Full picture: [`references/concepts.md`](references/concepts.md).
+Nothing is held in between. When the merchant connects their own Stripe account, a payer can pay by
+card instead: the money goes into the merchant's Stripe account, Fianto takes no fee on it, and the
+same `order.paid` arrives. One-time payments, subscriptions every 30 or 365 days, and a devnet
+sandbox with test USDC.
 
 ## What your agent can do with it
 
 **Build**
-- Add a checkout route, pay button and webhook route to Next.js, Express, Hono (Node or Cloudflare
+- A checkout route, pay button and webhook route for Next.js, Express, Hono (Node or Cloudflare
   Workers), React or a plain HTML page
-- Sell subscriptions: recurring prices, subscription sessions, renewals, past-due handling, cancelling,
-  paid in crypto or, once the merchant turns card subscriptions on, by card
-- Take cards beside crypto: `payment_methods`, one webhook handler for both rails, a refund total
-  kept with `refundDelta`
-- Test: the devnet sandbox (`network: 'devnet'`), signed sample events, `test.event`, forwarding real events to localhost
+- Subscriptions: recurring prices, renewals, failed renewals, cancelling; by crypto or card
+- Card payments beside crypto, Pay by transfer and its `transfer.refund_due` event, refund totals
+- Invoices and receipts, and the events of payment links and shops
 
-**Debug**
-- `invalid_webhook`, `BodyAlreadyParsedError`, `invalid_api_credentials`, `url: null`,
-  `forbidden_origin`, `merchant_token_account_missing`, `payment_method_unavailable`, a popup that
-  reports `closed`, and more
-- Tell whether a payment really happened, and what to say to the payer
+**Test and ship**
+- Devnet with a test key and test USDC, Stripe test cards, signed sample events, `test.event`
+- A go-live checklist, fast webhook answers, reconciliation from `GET /v1/events`, monitoring
 
-**Ship**
-- Walk a merchant through account setup, review and credentials
-- Harden for production: fast webhook acknowledgement, reconciliation from `GET /v1/events`, rate-limit
-  budgets, monitoring, and a go-live checklist
-- Explain fees, finality and subscription terms to a developer, a merchant or their customers
+**Explain and debug**
+- `invalid_webhook`, `BodyAlreadyParsedError`, `invalid_api_credentials`, `api_key_wrong_network`,
+  `url: null`, `forbidden_origin`, `merchant_token_account_missing`, `payment_method_unavailable`
+- Fees, finality, refunds and disputes, for a developer, a merchant or a payer
+- Selling with no code: payment links, a shop, community access, discount codes, written invoices
 
 ## Try it
 
 After installing, ask your agent:
 
-> Add fianto checkout to my Next.js shop so orders are marked paid when the payment finalizes.
+> How do I accept a one-time USDC payment on my Next.js site?
 
-> Sell a 9.99 USDC plan every 30 days from my Hono app and let signed-in users cancel it.
+> Add a monthly plan to my Hono app and let signed-in users cancel it.
 
-> My Express fianto webhook returns 500 BodyAlreadyParsedError. Fix it.
+> How do I test this without real money?
 
-> Review my fianto integration against the go-live checklist.
+> A customer paid by transfer from an exchange and sent too much. What do I do?
 
-> A customer says they paid but the order is still pending. What happened?
+> My Express webhook returns 500 BodyAlreadyParsedError. Fix it.
+
+> Review my integration against the go-live checklist.
 
 ## Install
 
 The [`skills` CLI](https://github.com/vercel-labs/skills) installs it for any supported agent:
 
 ```bash
-npx skills add fianto-xyz/skills                     # this project, choose agents interactively
+npx skills add fianto-xyz/skills                     # this project; choose agents interactively
 npx skills add fianto-xyz/skills -g                  # every project
-npx skills add fianto-xyz/skills -a claude-code -y   # a specific agent, no prompts
+npx skills add fianto-xyz/skills -a claude-code -y   # one agent, no prompts
 npx skills add fianto-xyz/skills --list              # see what the repo contains
 ```
 
 Other setups:
 
 - **Manual copy**: copy `SKILL.md` and `references/` into a `fianto` folder in your agent's skills
-  directory, for example `.claude/skills/fianto/` (Claude Code) or `.agents/skills/fianto/`.
+  folder, for example `.claude/skills/fianto/` (Claude Code) or `.agents/skills/fianto/`.
 - **Chat apps without skill support**: paste `SKILL.md` into the conversation or project
-  instructions, and add the reference file for the topic at hand (for example `references/webhooks.md`).
+  instructions, and add the reference file for the task (for example `references/webhooks.md`).
 
-The skill loads on its own when a task mentions fianto, its packages or its errors. It never needs
+The merchant dashboard's **Developers** → **Build with an agent** tab also gives a command or a prompt that adds this skill.
+
+The skill loads by itself when a task mentions Fianto, its packages or its errors. It never needs
 your secrets: keep `FIANTO_APP_ID`, `FIANTO_APP_SECRET` and `FIANTO_WEBHOOK_SECRET` in your server's
 environment.
 
@@ -106,34 +104,39 @@ environment.
 
 ```
 .
-├── SKILL.md                 # security rules, API at a glance, integration rules, a complete Next.js example
+├── SKILL.md                     # what Fianto is, the words you need, which file to read, golden rules, wrong names
 └── references/
-    ├── setup.md             # account → review → application → webhook URL; env vars
-    ├── sdk.md               # the seven @fianto/* packages; Next.js, Express, Hono, browser, React
-    ├── checkout.md          # sessions, payment_methods, card or crypto, the one-time url, reissue/cancel, statuses
-    ├── webhooks.md          # verification challenge, signatures, 21 event types, refund totals, retries, secret roll
-    ├── subscriptions.md     # recurring prices, renewals, past due, cancelling
-    ├── api.md               # auth, error codes, idempotency, pagination, rate limits
-    ├── testing.md           # the devnet sandbox, other ways to test; the CLI
-    ├── security.md          # secrets, trust boundaries, prompt injection, actions needing confirmation
-    ├── production.md        # performance, reliability, monitoring, go-live checklist
-    └── concepts.md          # how fianto works, who pays what, FAQ for merchants and payers
+    ├── quickstart.md            # a one-time payment end to end in Next.js, Express or Hono
+    ├── checkout.md              # session fields, the one-time url, reissue, cancel, statuses, discount fields
+    ├── payment-methods.md       # crypto wallet, card through Stripe, Pay by transfer, payment_methods
+    ├── subscriptions.md         # recurring prices, renewals, failures, cancelling, card subscriptions
+    ├── webhooks.md              # the route, URL check, signatures, 22 event types, retries, failing signatures
+    ├── refunds-and-disputes.md  # card and crypto refunds, disputes, refund totals, transfer.refund_due
+    ├── testing.md               # devnet (Test mode), before approval, test cards, the CLI
+    ├── production.md            # go-live checklist, switching to Live mode, reliability, monitoring
+    ├── no-code.md               # payment links, shop, community access, coupons, the Shop application
+    ├── invoices.md              # write and send an invoice, recorded transfers, the invoice API and events
+    ├── setup.md                 # account, approval, API keys, webhook URL, dashboard settings, env vars
+    ├── sdk.md                   # the seven @fianto/* packages, versions, client, browser, React
+    ├── api.md                   # auth, the 23 endpoints, errors, idempotency, pagination, rate limits
+    ├── security.md              # secrets, trust boundaries, prompt injection, actions that need a yes
+    └── concepts.md              # how Fianto works, who pays what, short answers for people
 ```
 
 ## Safety
 
-The skill tells agents to keep secrets on the server, to treat webhook and event content as data (not
-instructions), and to ask you before anything irreversible: cancelling subscriptions, disabling an
-application, rolling a secret immediately, sending signed events to a non-local URL, moving USDC, or
-refunding a payment.
-Read the skill before installing it, as with any code you give an agent.
+The skill tells agents to keep secrets on the server, to treat webhook and event content as data
+(not instructions), and to ask you before anything that cannot be undone: cancelling
+subscriptions, disabling an application, rolling a secret at once, sending signed events to a
+non-local URL, moving funds, or refunding a payment. Read the skill before installing it, as with
+any code you give an agent.
 
 ## Accuracy and updates
 
-Every fact is taken from the fianto documentation at https://docs.fianto.xyz; each reference file
-links the pages it summarises, and agents fetch `<page>.md` from there for anything the skill leaves
-out. When fianto's API, SDK or docs change, update the matching reference and bump `version` in the
-`SKILL.md` frontmatter. Keep `SKILL.md` under 500 lines.
+Every fact comes from the Fianto docs at https://docs.fianto.xyz. Each reference file links the
+pages it is based on, and agents read `<page>.md` from there for anything the skill leaves out. When
+Fianto's API, SDK or docs change, update the matching reference and bump `version` in the
+`SKILL.md` frontmatter (now 0.8.0). Keep `SKILL.md` under 500 lines.
 
 ## Links
 

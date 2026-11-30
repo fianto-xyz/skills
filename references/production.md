@@ -1,23 +1,54 @@
 # Production: performance and reliability
 
-Live pages: https://docs.fianto.xyz/developers/webhooks/retries-and-delivery.md,
+Live pages: https://docs.fianto.xyz/developers/webhooks/retries-and-delivery.md, https://docs.fianto.xyz/developers/devnet.md,
 `/developers/pagination-and-rate-limits.md`, `/developers/errors.md`, `/developers/idempotency.md`,
 `/developers/card-payments.md`, `/merchants/needs-attention.md`
 
-The fianto facts behind each recommendation are cited inline; the recommendations themselves are
-standard engineering for those facts.
+The checklist comes first. The Fianto facts behind each recommendation are cited inline; the
+recommendations themselves are standard engineering for those facts.
+
+## Go-live checklist
+
+- [ ] Merchant approved; receiving wallet has a USDC token account
+- [ ] Production env has `FIANTO_APP_ID`, `FIANTO_APP_SECRET`, `FIANTO_WEBHOOK_SECRET`; none in client bundles
+- [ ] Webhook URL (exact final `https` URL, no redirect) shows **Active** (verified); `test.event` delivered
+- [ ] Webhook handler dedupes on `event.id` in the fulfilment transaction and answers in < 10 s
+- [ ] Fulfilment only on `order.paid` / `subscription.created`; `success_url` page says "confirming"
+- [ ] Prices decided server-side; cancel routes check ownership
+- [ ] `onError` / `onVerificationError` go to monitoring; reconcile job scheduled
+- [ ] Button page: same origin as `success_url`, COOP `same-origin-allow-popups` if COOP is set
+- [ ] Payer copy never says "not charged"; support path for refunds (crypto: from the merchant's wallet; card: the dashboard)
+- [ ] The whole flow was paid on devnet with test USDC (testing.md), and the live key, live webhook URL and live `whsec_` are the ones in production (each network has its own)
+- [ ] Taking cards: tested on devnet with Stripe test keys; handlers branch `method === 'card'`, then `else`
+- [ ] A refund path is written down for the merchant: card refunds in the dashboard, crypto refunds from the wallet; `payment.refunded` keeps any refund total (refunds-and-disputes.md)
+- [ ] One-time crypto checkouts can be paid by transfer: `transfer.refund_due` is handled (SDK 0.8.0+, or `onEvent`) and turns into a task for the merchant
+- [ ] If shop, payment-link or written-invoice sales must reach your code: the Shop application's webhook URL is set and verified too (no-code.md)
+
+## Switch from Test mode to Live mode
+
+1. The merchant is approved. In **Live mode**, the API key gets its live secret ("Create live key"
+   on a key made before approval, or the secret shown when a new key is created).
+2. Put the live `fian_sk_live_…` secret in the production environment. Remove any
+   `FIANTO_NETWORK=devnet`.
+3. Create the products and prices again in Live mode (devnet ones are not copied) and update the
+   price ids in your config.
+4. Send the receiving wallet any real USDC once (its mainnet USDC token account).
+5. In Live mode, set the production webhook URL, copy its own `whsec_…` and deploy it.
+6. Check: `npx @fianto/cli whoami` shows the webhook **Active**; `npx @fianto/cli trigger
+   test.event` reaches the route. Then the merchant makes one small real payment themselves (an agent
+   never moves funds).
 
 ## Webhook route: acknowledge fast, work in the background
 
-- fianto counts any 2xx within **10 s** as delivered; slower is a failed attempt even if the work
+- Fianto counts any 2xx within **10 s** as delivered; slower is a failed attempt even if the work
   finished. After **5 exhausted deliveries in a row** the endpoint is suspended.
 - So: verify → dedupe-insert `event.id` → update the order row → enqueue slow work (emails,
   shipping, ERP calls) → return. Keep the handler to one short database transaction.
 - If fulfilment work is queued, make the queue job idempotent by `event.id` / `order_id` too.
-- Return 500 (throw) only for failures a retry can fix; fianto retries 7 more times over ~28 h. For
+- Return 500 (throw) only for failures a retry can fix; Fianto retries 7 more times over ~28 h. For
   an event you will never handle, return 2xx.
 
-## Don't poll fianto; read your own database
+## Read your own database, not Fianto
 
 - Webhooks already push every state change. Your success/"confirming" page should read **your**
   order row (written by the webhook), polling your own endpoint every few seconds while it shows
@@ -61,7 +92,7 @@ one handler serves both.
   it per request from `c.env`, since secrets exist only there.
 - Defaults: `timeoutMs` 30 000 per attempt, `maxRetries` 2 (network errors, timeouts, 408, 429,
   5xx, and 409 `idempotency_request_in_progress` / `checkout_unavailable`). A `Retry-After` over
-  10 s is thrown at once (for a 429, as `RateLimitError` with `retryAfterSeconds`) — back off in your
+  10 s is thrown at once (for a 429, as `RateLimitError` with `retryAfterSeconds`). Back off in your
   job queue rather than blocking a request.
 - Checkout creation sits on the payer's critical path: consider a lower per-call `timeoutMs` there
   and rely on the same `idempotencyKey` to recover (see api.md). Never retry a create with a new key.
@@ -100,7 +131,7 @@ at request time.
 
 - Log `err.requestId` (`X-Request-Id`, `req_…`) for every `APIError` and quote it to
   support@fianto.xyz. With raw HTTP (not the SDK) you can send your own `X-Request-Id` (8–64 of
-  `[A-Za-z0-9_-]`) and fianto keeps it, joining your logs with fianto's.
+  `[A-Za-z0-9_-]`) and Fianto keeps it, joining your logs with Fianto's.
 - Wire `onError` (checkout route) and `onVerificationError` / `onError` (webhook route) to your error
   tracker: the browser sees most server-side failures (401, 403, most 5xx) only as 500
   `internal_error`, and a wrong webhook secret only ever answers 400.
@@ -113,16 +144,3 @@ at request time.
   `refundDelta` once per event id, and compare it with `GET /v1/payments/{id}`; on a difference while
   none of that payment's events is in flight, re-seed it from `GET /v1/payments/{id}` (webhooks.md).
 - Keep server clocks in sync (NTP): >300 s skew rejects every delivery.
-
-## Go-live checklist
-
-- [ ] Merchant approved; receiving wallet has a USDC token account
-- [ ] Production env has `FIANTO_APP_ID`, `FIANTO_APP_SECRET`, `FIANTO_WEBHOOK_SECRET`; none in client bundles
-- [ ] Webhook URL (exact final `https` URL, no redirect) shows **Active** (verified); `test.event` delivered
-- [ ] Webhook handler dedupes on `event.id` in the fulfilment transaction and answers in < 10 s
-- [ ] Fulfilment only on `order.paid` / `subscription.created`; `success_url` page says "confirming"
-- [ ] Prices decided server-side; cancel routes check ownership
-- [ ] `onError` / `onVerificationError` go to monitoring; reconcile job scheduled
-- [ ] Button page: same origin as `success_url`, COOP `same-origin-allow-popups` if COOP is set
-- [ ] Payer copy never says "not charged"; support path for refunds (crypto: from the merchant's wallet; card: the dashboard)
-- [ ] Taking cards: tested on devnet with Stripe test keys; handlers branch `method === 'card'`, then `else`
