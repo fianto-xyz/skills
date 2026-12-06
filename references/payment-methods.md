@@ -99,8 +99,8 @@ What a card payment looks like:
   `order.paid` is sent at that moment. There is no confirmed step.
 - It is not final: the merchant can refund it and the cardholder can dispute it
   (refunds-and-disputes.md).
-- On a session that would offer a card at a discounted price, the discounted `amount` is rounded
-  down to whole cents and `discount_amount` grows to match.
+- On a session that would offer a card or PayPal at a discounted price, the discounted `amount` is
+  rounded down to whole cents and `discount_amount` grows to match.
 - A card charge on an order already paid is refunded in full automatically, and
   `order.duplicate_payment` carries `duplicate: { signature: null, amount, gateway: "stripe" }`.
 
@@ -141,6 +141,12 @@ What a PayPal payment looks like:
   `customer.wallet` are `null`. `customer.email` is the email of the payer's PayPal account.
 - The payment is paid, and `order.paid` is sent, once PayPal reports its capture completed (PayPal
   has taken the money).
+- PayPal can refuse a payment, for example when it is over a PayPal limit or PayPal's fraud tools
+  stop it. Then no payment is recorded, and the payer can try PayPal again or pay another way.
+- PayPal can hold a payment until the merchant acts in their own PayPal account. Fianto emails the
+  merchant, and the payment is paid (`order.paid`) once PayPal releases it.
+- When a PayPal refund that PayPal has not finished fails, Fianto emails the merchant
+  (refunds-and-disputes.md).
 - It is not final: the merchant can refund it, and the buyer can open a dispute with PayPal
   (refunds-and-disputes.md). Refunds, disputes and the PayPal balance are dashboard only. The v1 API
   has no endpoint for them.
@@ -148,6 +154,9 @@ What a PayPal payment looks like:
   it in full. `order.duplicate_payment` carries `duplicate: { signature: null, amount, gateway:
   "paypal" }`. Fianto retries that request, and a refund PayPal never makes is left for a person to
   sort out.
+
+If PayPal stops accepting the merchant's keys for good, the merchant can still disconnect PayPal,
+as long as no PayPal payment, refund or subscription is left undecided.
 
 **Test mode.** On devnet the merchant connects the keys of a PayPal **sandbox** app; on mainnet the
 keys of a live PayPal app. Each refuses the other kind. There is no test payment button for PayPal.

@@ -3,7 +3,7 @@ name: fianto
 description: Use when someone wants to take USDC or other crypto payments, card payments into their own Stripe account, PayPal payments into their own PayPal account, or subscriptions with Fianto (fianto.xyz), or asks how to add a Fianto checkout, pay button or webhook; when code imports @fianto/sdk, @fianto/nextjs, @fianto/express, @fianto/hono, @fianto/js, @fianto/react or @fianto/cli, or calls api.fianto.xyz; when the task is testing with test USDC on devnet, going live, refunds, disputes, a payer who paid by transfer from an exchange such as Binance, overpaid or says the money did not arrive (transfer.refund_due), scan to pay, payment links, a shop, discount codes or invoices; or when debugging Fianto errors such as invalid_webhook, invalid_api_credentials, api_key_wrong_network, payment_method_unavailable, merchant_token_account_missing, BodyAlreadyParsedError or a checkout url of null.
 metadata:
   author: fianto
-  version: "0.9.0"
+  version: "0.9.1"
 ---
 
 # Fianto
