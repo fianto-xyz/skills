@@ -42,7 +42,8 @@ through their PayPal account:
    PayPal. Do not also refund it in PayPal."
 
 A refund the merchant makes in PayPal's own dashboard is recorded too. With invoices on, a PayPal
-refund gets a credit note. Each refund that moves the payment's `refunded_amount` sends
+refund gets a credit note. A refund made in PayPal while the payment has an open, lost or accepted
+dispute gets no credit note: it counts as the dispute's money. Each refund that moves the payment's `refunded_amount` sends
 `payment.refunded` with `refund.gateway: "paypal"`. A PayPal refund's `refund.id` is a UUID.
 
 A refund the merchant made that PayPal has not finished can still fail. Then `refunded_amount`
