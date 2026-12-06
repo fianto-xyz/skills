@@ -157,7 +157,9 @@ What a PayPal payment looks like:
 
 If PayPal stops accepting the merchant's keys for good (PayPal shows "Needs a fix"), the merchant
 can still disconnect PayPal, as long as no PayPal payment, refund, saved PayPal account or
-subscription charge is left undecided and no PayPal subscription is still running.
+subscription charge is left undecided and no PayPal subscription is still running. A payment PayPal
+refused less than 3 hours ago counts as undecided: for those 3 hours Fianto checks that no other try
+of the same payment went through.
 
 **Test mode.** On devnet the merchant connects the keys of a PayPal **sandbox** app; on mainnet the
 keys of a live PayPal app. Each refuses the other kind. There is no test payment button for PayPal.
