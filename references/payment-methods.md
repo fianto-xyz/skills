@@ -165,6 +165,11 @@ With working keys the same rule holds: a payment PayPal refused in the last 3 ho
 connected until 3 hours after the refusal. Fianto first checks it with PayPal and records the payment
 if it went through.
 
+An open PayPal dispute never stops a disconnect. After the disconnect Fianto no longer follows it, so
+the merchant answers it in their PayPal account. If the merchant connects the same PayPal account
+again, Fianto lists its disputes at once and records what changed meanwhile. With keys of another
+PayPal account they stay unfollowed.
+
 **Test mode.** On devnet the merchant connects the keys of a PayPal **sandbox** app; on mainnet the
 keys of a live PayPal app. Each refuses the other kind. There is no test payment button for PayPal.
 To try your route without a payment, send a signed PayPal sample (testing.md).
