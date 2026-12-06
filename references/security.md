@@ -4,11 +4,12 @@ Live pages: https://docs.fianto.xyz/developers/authentication.md, https://docs.f
 `/developers/webhooks/verify.md`, `/developers/sdks/js.md`, `/merchants/security.md`,
 `/merchants/refunds-and-disputes.md`, `/merchants/paypal-payments.md`
 
-Fianto moves real money: USDC, where a finalized transfer on Solana cannot be reversed, and, with card
-payments on, card payments into the merchant's own Stripe account, which can be refunded (dashboard
-only) or disputed by the cardholder. With PayPal payments on, PayPal payments go into the merchant's
-own PayPal account; they too can be refunded (dashboard only) or disputed by the buyer with PayPal. The v1 API has no refund endpoint. Most mistakes here cost money
-that only the merchant can send back by hand.
+Fianto moves real money: USDC, where a finalized transfer on Solana cannot be reversed, and, with
+card payments on, card payments into the merchant's own Stripe account, which can be refunded
+(dashboard only) or disputed by the cardholder. With PayPal payments on, PayPal payments go into the
+merchant's own PayPal account; they too can be refunded (dashboard only) or disputed by the buyer
+with PayPal. The v1 API has no refund endpoint. Most mistakes here cost money that only the merchant
+can send back by hand.
 
 ## Secrets
 

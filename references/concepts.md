@@ -20,7 +20,7 @@ Subscriptions · What Fianto is not · Short answers · Ids
 | Merchant | Owns the Fianto account, the receiving wallet, the products and prices, for cards their own Stripe account, and for PayPal their own PayPal app and account |
 | Developer | Writes the checkout route, the pay button and the webhook route |
 | Payer | Pays on Fianto's checkout page, from a Solana wallet, by card or with PayPal. Manages subscriptions at fianto.xyz/my (a PayPal subscription has no cancel there: the link in Fianto's emails, or the merchant, cancels it) |
-| Fianto | Hosts the checkout, sends the payer's signed transaction to Solana and follows it, runs Stripe's checkout with the merchant's own key, sends webhooks, charges renewals |
+| Fianto | Hosts the checkout, sends the payer's signed transaction to Solana and follows it, runs Stripe's checkout with the merchant's own key, offers PayPal with the merchant's own PayPal app (the money goes into the merchant's PayPal account; Fianto never moves it), sends webhooks, charges renewals |
 
 ## A crypto payment
 
@@ -58,8 +58,9 @@ Once the merchant connects their own PayPal app and **PayPal payments** is on, t
 offer PayPal (amount more than $0.00 and in whole cents, approved merchant; for a subscription,
 PayPal subscriptions on and at least $1.00). The payer pays with their PayPal account, in PayPal's
 own window, in US dollars. The money goes into the merchant's own PayPal account, and Fianto never
-moves it. It is paid once PayPal reports its capture completed. It is not final: the merchant can
-refund it, and the buyer can open a dispute with PayPal (refunds-and-disputes.md).
+moves it. It is paid once PayPal reports its capture completed (PayPal has taken the money). It is
+not final: the merchant can refund it, and the buyer can open a dispute with PayPal
+(refunds-and-disputes.md).
 
 ## Other ways to pay on one-time checkouts
 
@@ -95,8 +96,8 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
   takes each renewal, within limits the Solana Subscriptions program enforces.
 - Terms never change for an existing subscriber. To charge more, add a new price for new
   subscribers.
-- A renewal is tried 2 minutes after the period ends, then 1 h, 6 h and 24 h after. The 4th counted
-  failure ends it. Missed periods are never billed later.
+- Crypto renewals: a renewal is tried 2 minutes after the period ends, then 1 h, 6 h and 24 h after.
+  The 4th counted failure ends it. Missed periods are never billed later.
 - By card (when the merchant turns card subscriptions on): the card is saved in the merchant's
   Stripe account and charged every 30 or 365 days, with no Fianto fee.
 - With PayPal (when the merchant turns PayPal subscriptions on; not open to every merchant): the

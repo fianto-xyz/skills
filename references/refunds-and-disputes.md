@@ -71,9 +71,9 @@ one. Your server gets `payment.disputed` when it opens and each time its status 
 
 `data` = `{ payment, dispute: { id, status, amount, due_by } }`. `status` is `needs_response`,
 `under_review`, `won`, `lost`, `accepted` (counts as lost) or `closed` (for a card dispute, an
-inquiry closed without a chargeback, or prevented). While a dispute is open, the payment cannot be refunded outside it. A
-lost dispute moves `refunded_amount` and sends `payment.refunded` with `dispute_lost`; a rare late
-win sends it with `reversed`.
+inquiry closed without a chargeback, or prevented). While a dispute is open, the payment cannot be
+refunded outside it. A lost dispute moves `refunded_amount` and sends `payment.refunded` with
+`dispute_lost`; a rare late win sends it with `reversed`.
 
 ## Refunds Fianto makes by itself
 

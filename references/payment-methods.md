@@ -139,7 +139,8 @@ What a PayPal payment looks like:
   equals `amount`, `currency` is `"USD"`.
 - `gateway: "paypal"`, `method: "paypal"`. `signature`, `slot`, `block_time`, `card` and
   `customer.wallet` are `null`. `customer.email` is the email of the payer's PayPal account.
-- The payment is paid, and `order.paid` is sent, once PayPal reports its capture completed.
+- The payment is paid, and `order.paid` is sent, once PayPal reports its capture completed (PayPal
+  has taken the money).
 - It is not final: the merchant can refund it, and the buyer can open a dispute with PayPal
   (refunds-and-disputes.md). Refunds, disputes and the PayPal balance are dashboard only. The v1 API
   has no endpoint for them.

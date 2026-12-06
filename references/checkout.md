@@ -86,7 +86,8 @@ The SDK route helpers handle this: same `order_id` and same terms → they reiss
 For crypto, the page shows the payer success at **confirmed**. Fianto marks the order `PAID`, the
 payment `SUCCEEDED`, and sends `order.paid` (plus `checkout.session.completed` if the session was
 still open) only at **finalized**. A card payment does all of this in one step, once Stripe reports
-it paid, and a PayPal payment once PayPal reports its capture completed.
+it paid, and a PayPal payment once PayPal reports its capture completed (PayPal has taken the
+money).
 
 Fulfil from the verified `order.paid` webhook, or from a server read that shows the order `PAID`:
 `fianto.orders.retrieveByOrderId(orderId)` (`GET /v1/orders/lookup?order_id=`). Before fulfilling,

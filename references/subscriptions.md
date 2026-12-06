@@ -86,7 +86,7 @@ export const POST = Webhooks({
 
 | Event | What to do |
 |---|---|
-| `subscription.created` | First period paid (crypto: subscribe transaction finalized; card: first charge paid; PayPal: PayPal reported the first charge's capture completed). Status `ACTIVE`. Grant access |
+| `subscription.created` | First period paid (crypto: subscribe transaction finalized; card: first charge paid; PayPal: PayPal reported the first charge's capture completed, that is, PayPal has taken the money). Status `ACTIVE`. Grant access |
 | `subscription.renewed` | A renewal was paid. Extend access to `data.current_period_end`. A `PAST_DUE` subscription is `ACTIVE` again |
 | `subscription.payment_failed` | A counted renewal failure. `data.failure` = `{ reason, attempt_no, next_attempt_at }` |
 | `subscription.past_due` | First counted failure of an `ACTIVE` subscription (sent once, with `payment_failed`). Warn the user |
@@ -169,9 +169,9 @@ PayPal subscriptions are a separate switch, **PayPal subscriptions**, on the Set
 merchant's PayPal page. A first PayPal connection starts with it off. The payer saves their PayPal
 account once, and Fianto charges it each period, every 30 or 365 days. They are not open to every
 merchant: the switch turns on only when the merchant's PayPal app may save payment methods, and for
-live payments PayPal must approve that. A PayPal subscription session also needs at least $1.00, today and on the list price. While
-PayPal cannot serve it, `payment_methods: ['paypal']` on a subscription session answers 422
-`payment_method_unavailable` with `method: "paypal"`.
+live payments PayPal must approve that. A PayPal subscription session also needs at least $1.00,
+today and on the list price. While PayPal cannot serve it, `payment_methods: ['paypal']` on a
+subscription session answers 422 `payment_method_unavailable` with `method: "paypal"`.
 
 - Same integration: the same session, the same `subscription.*` events, the same
   `POST /v1/subscriptions/{id}/cancel`.

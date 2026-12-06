@@ -44,7 +44,7 @@ one product. A one-time price makes a one-time payment; a recurring price makes 
 What to know:
 
 - Each opening starts a fresh checkout. The payer pays from a wallet, by card when card payments
-  are on, or with PayPal when PayPal payments are on. Fees are added as on any checkout.
+  are on, or with PayPal when PayPal payments are on. On crypto, fees are added as on any checkout.
 - Statuses: Open, Closed (you closed it), Unavailable (its price or product ended), Ended (end date
   passed), Full (limit reached). Only Open takes payments. You close and reopen a link; you cannot
   delete it.

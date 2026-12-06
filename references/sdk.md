@@ -164,10 +164,10 @@ event types or a `default:` branch.
 Only `POST` (else 405 `method_not_allowed`), and only same-origin: `Sec-Fetch-Site: same-origin` or an
 `Origin` in `allowedOrigins` (else 403 `forbidden_origin`; a sibling subdomain is refused too). Answers 200 `{ id, url }`.
 Same `order_id` with an open session and the same terms → reissues its link; different terms → 409
-`order_session_mismatch` (also a switch of `payment_methods` between a list without `crypto` and a
-list with `crypto` or no list, with `fields: ['payment_methods']`). The handler sees only whether a
-list leaves crypto out: from 0.9.0, `['card']`, `['paypal']` and `['card', 'paypal']` count as the
-same terms, and so do every list with `crypto` and no list.
+`order_session_mismatch` and leaves the open session alone. The handler cannot see which methods a
+session offers, only whether it leaves crypto out. So from 0.9.0, the `payment_methods` lists
+without `crypto` (`['card']`, `['paypal']`, `['card', 'paypal']`) all count as the same terms, and
+the lists with `crypto`, or no list, all count as the same terms.
 
 Errors reach the browser as `{ error: { code, message } }`, each with the SDK's own message, only for
 an allowlist: `payment_in_progress`, `order_already_paid`, `checkout_unavailable`, `order_id_in_use`,

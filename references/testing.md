@@ -79,9 +79,10 @@ Until approval:
 ## Test card payments
 
 The merchant connects Stripe **test** keys (`pk_test_…`, `rk_test_…`) in Test mode, on
-**Payment methods** → **Card** → **Settings** tab → **Cards through Stripe**. Live Stripe keys work only in Live mode. This needs an
-approved merchant. Then pay with Stripe's test cards. Stripe says: "Use a valid future date, such as
-**12/34**." and "Use any three-digit CVC (four digits for American Express cards)."
+**Payment methods** → **Card** → **Settings** tab → **Cards through Stripe**. Live Stripe keys work
+only in Live mode. This needs an approved merchant. Then pay with Stripe's test cards. Stripe says:
+"Use a valid future date, such as **12/34**." and "Use any three-digit CVC (four digits for
+American Express cards)."
 
 | Card number | What happens |
 |---|---|
