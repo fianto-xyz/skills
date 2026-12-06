@@ -1,6 +1,7 @@
 # Refunds, disputes and money owed back
 
 Live pages: https://docs.fianto.xyz/merchants/refunds-and-disputes.md,
+https://docs.fianto.xyz/merchants/paypal-payments.md#refunds-and-disputes,
 https://docs.fianto.xyz/merchants/invoices-manage.md, https://docs.fianto.xyz/merchants/orders-and-payments.md,
 https://docs.fianto.xyz/merchants/recorded-transfers.md, https://docs.fianto.xyz/merchants/pay-by-transfer.md,
 https://docs.fianto.xyz/developers/card-payments.md#keep-a-refund-total,
@@ -10,9 +11,9 @@ https://docs.fianto.xyz/developers/webhooks/events.md (sections "Payments", "Ord
 the dashboard or from their own wallet. Your server only follows them through webhooks. An agent
 never sends money or makes a refund: tell the merchant what to do (security.md).
 
-Contents: Refund a card payment · Refund a crypto payment · Disputes · Refunds Fianto makes by
-itself · Keep a refund total · A payer who paid by transfer is owed money · An overpaid invoice ·
-Common mistakes
+Contents: Refund a card payment · Refund a PayPal payment · Refund a crypto payment · Disputes ·
+Refunds Fianto makes by itself · Keep a refund total · A payer who paid by transfer is owed money ·
+An overpaid invoice · Common mistakes
 
 ## Refund a card payment
 
@@ -28,6 +29,21 @@ Facts to tell the merchant: Stripe sends it back to the card; Stripe says the cu
 "approximately 5-10 business days later, depending upon the bank"; Stripe's processing fees are not
 returned. While Fianto is still sending a refund, do not also refund in the Stripe Dashboard, or the
 customer can be refunded twice. The Stripe key needs "Charges and Refunds: Write".
+
+## Refund a PayPal payment
+
+A PayPal payment is not final. The merchant refunds it in the dashboard, and the money goes back
+through their PayPal account:
+
+1. **Payments** → open the PayPal payment. Its **PayPal** section has a **Refund** button.
+2. The dialog, "Refund this PayPal payment", asks for the **Amount (USD)** and a **Reason (only you
+   see it)**.
+3. While PayPal has not finished the refund, the page says it was "sent to PayPal, waiting for
+   PayPal. Do not also refund it in PayPal."
+
+A refund the merchant makes in PayPal's own dashboard is recorded too. With invoices on, a PayPal
+refund gets a credit note. Each refund that moves the payment's `refunded_amount` sends
+`payment.refunded` with `refund.gateway: "paypal"`. A PayPal refund's `refund.id` is a UUID.
 
 ## Refund a crypto payment
 
@@ -46,13 +62,16 @@ A recorded crypto refund moves the payment's `refunded_amount` and sends `paymen
 
 ## Disputes
 
-Card payments only. The cardholder disputes with their bank. The merchant answers or accepts it on
-the dashboard's **Disputes** page (the Stripe key needs "Disputes: Write" and "Files: Write"). Your
-server gets `payment.disputed` when it opens and each time its status changes:
+Card and PayPal payments only. A cardholder disputes with their bank; a PayPal buyer opens a dispute
+with PayPal. The merchant answers or accepts it on the dashboard's **Disputes** page, which lists
+card and PayPal disputes together with a Method column (for cards, the Stripe key needs "Disputes:
+Write" and "Files: Write"; for PayPal, answering here needs the Disputes feature of the merchant's
+PayPal app). `dispute.id` starts with `fian_dsp_` for a card dispute and `fian_ppd_` for a PayPal
+one. Your server gets `payment.disputed` when it opens and each time its status changes:
 
 `data` = `{ payment, dispute: { id, status, amount, due_by } }`. `status` is `needs_response`,
-`under_review`, `won`, `lost`, `accepted` (counts as lost) or `closed` (an inquiry closed without a
-chargeback, or prevented). While a dispute is open, the payment cannot be refunded outside it. A
+`under_review`, `won`, `lost`, `accepted` (counts as lost) or `closed` (for a card dispute, an
+inquiry closed without a chargeback, or prevented). While a dispute is open, the payment cannot be refunded outside it. A
 lost dispute moves `refunded_amount` and sends `payment.refunded` with `dispute_lost`; a rare late
 win sends it with `reversed`.
 
@@ -61,6 +80,9 @@ win sends it with `reversed`.
 - A **card** charge that cannot pay its checkout (a charge on an order already paid, the wrong
   amount, a second charge, or a replaced checkout) is refunded in full automatically.
   `order.duplicate_payment` carries `duplicate: { signature: null, amount, gateway: "stripe" }`.
+- A **PayPal** payment on an order already paid: Fianto automatically asks PayPal to refund it in
+  full. `order.duplicate_payment` carries `duplicate: { signature: null, amount, gateway: "paypal" }`.
+  Fianto retries that request, and a refund PayPal never makes is left for a person to sort out.
 - Three kinds of card-subscription charge are refunded automatically too. These move no
   `refunded_amount` and send no webhook.
 - A **crypto** duplicate (`order.duplicate_payment` with a `signature`) is not refunded: the USDC is
@@ -69,13 +91,14 @@ win sends it with `reversed`.
 ## Keep a refund total
 
 `payment.refunded`: `data` = `{ payment, refund: { id, amount, applied_amount, status, gateway } }`.
-It fires every time the payment's `refunded_amount` moves, on both rails, and only then. A refund
+It fires every time the payment's `refunded_amount` moves, for crypto, card and PayPal payments, and
+only then. A refund
 never changes the payment's `status`: a refunded payment stays `SUCCEEDED`.
 
 | `refund.status` | What happened | `refunded_amount` |
 |---|---|---|
 | `succeeded` | A refund succeeded | up by `applied_amount` |
-| `dispute_lost` | A card dispute was lost, or its amount went up | up by `applied_amount` |
+| `dispute_lost` | A card or PayPal dispute was lost, or its amount went up | up by `applied_amount` |
 | `failed` | A refund that had succeeded failed later (a card one up to 30 days after) | down by `applied_amount` |
 | `reversed` | A lost dispute was won late, or its amount went down | down by `applied_amount` |
 
@@ -107,7 +130,9 @@ export const POST = createWebhookHandler({
   `partial` or `full`). Seed your total from it once, then add each event. If your total differs
   while none of that payment's events is in flight, re-seed it.
 - Sum by event id. Never pair or dedupe by `refund.id`: one card refund can be two `succeeded`
-  events with the same `refund.id`.
+  events with the same `refund.id`. `refund.id` is a card refund's `fian_ref_…`, a PayPal refund's
+  UUID, a recorded crypto refund's id, or the dispute's id (`fian_dsp_…` or `fian_ppd_…`) for
+  `dispute_lost` and `reversed`. `refund.gateway` is `stripe`, `paypal` or `solana`.
 - Never sum `refund.amount`. It can be more than the figure moved. `applied_amount` is the move.
 - Never undo a `dispute_lost` when a `reversed` arrives; they need not be equal.
 - Never order events by `timestamp`.
@@ -214,3 +239,4 @@ with the transaction signature. No webhook event is documented for that return (
 - Counting `refund.amount` instead of `applied_amount`.
 - Formatting a `sol` refund item as USDC.
 - Refunding a card in the Stripe Dashboard while Fianto is still sending the same refund.
+- Refunding a PayPal payment in PayPal while the page says it is "waiting for PayPal".

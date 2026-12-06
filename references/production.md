@@ -2,7 +2,7 @@
 
 Live pages: https://docs.fianto.xyz/developers/webhooks/retries-and-delivery.md, https://docs.fianto.xyz/developers/devnet.md,
 `/developers/pagination-and-rate-limits.md`, `/developers/errors.md`, `/developers/idempotency.md`,
-`/developers/card-payments.md`, `/merchants/needs-attention.md`
+`/developers/card-payments.md`, `/merchants/needs-attention.md`, `/merchants/paypal-payments.md`
 
 The checklist comes first. The Fianto facts behind each recommendation are cited inline; the
 recommendations themselves are standard engineering for those facts.
@@ -17,10 +17,12 @@ recommendations themselves are standard engineering for those facts.
 - [ ] Prices decided server-side; cancel routes check ownership
 - [ ] `onError` / `onVerificationError` go to monitoring; reconcile job scheduled
 - [ ] Button page: same origin as `success_url`, COOP `same-origin-allow-popups` if COOP is set
-- [ ] Payer copy never says "not charged"; support path for refunds (crypto: from the merchant's wallet; card: the dashboard)
+- [ ] Payer copy never says "not charged"; support path for refunds (crypto: from the merchant's wallet; card and PayPal: the dashboard)
 - [ ] The whole flow was paid on devnet with test USDC (testing.md), and the live key, live webhook URL and live `whsec_` are the ones in production (each network has its own)
-- [ ] Taking cards: tested on devnet with Stripe test keys; handlers branch `method === 'card'`, then `else`
-- [ ] A refund path is written down for the merchant: card refunds in the dashboard, crypto refunds from the wallet; `payment.refunded` keeps any refund total (refunds-and-disputes.md)
+- [ ] Every handler branches `method === 'card'`, then `method === 'paypal'`, then `else` (crypto), even before the merchant takes cards or PayPal
+- [ ] Taking cards: tested on devnet with Stripe test keys
+- [ ] Taking PayPal: tested on devnet with a PayPal sandbox app's keys, and a PayPal sample (`--method paypal`) reaches the PayPal branch
+- [ ] A refund path is written down for the merchant: card and PayPal refunds in the dashboard, crypto refunds from the wallet; `payment.refunded` keeps any refund total (refunds-and-disputes.md)
 - [ ] One-time crypto checkouts can be paid by transfer: `transfer.refund_due` is handled (SDK 0.8.0+, or `onEvent`) and turns into a task for the merchant; the merchant's team knows **Payments** → **Transfer refunds** (Owner, Admin or Finance marks items refunded)
 - [ ] If shop, payment-link or written-invoice sales must reach your code: the Shop application's webhook URL is set and verified too (no-code.md)
 

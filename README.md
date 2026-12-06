@@ -2,7 +2,8 @@
 
 An [Agent Skill](https://agentskills.io) that teaches coding agents (Claude Code, Cursor, Codex,
 OpenCode, GitHub Copilot, Windsurf and others) to build on [Fianto](https://docs.fianto.xyz): a
-hosted checkout for **USDC on Solana**, and for cards paid into the merchant's own Stripe account.
+hosted checkout for **USDC on Solana**, for cards paid into the merchant's own Stripe account, and
+for PayPal paid into the merchant's own PayPal account.
 
 ```bash
 npx skills add fianto-xyz/skills
@@ -38,21 +39,24 @@ finalized -> order PAID -> signed webhook order.paid -> your server fulfils
 
 Nothing is held in between. When the merchant connects their own Stripe account, a payer can pay by
 card instead: the money goes into the merchant's Stripe account, Fianto takes no fee on it, and the
-same `order.paid` arrives. One-time payments, subscriptions every 30 or 365 days, and a devnet
-sandbox with test USDC.
+same `order.paid` arrives. PayPal works the same way once the merchant connects their own PayPal
+app: the money goes into the merchant's PayPal account, with no Fianto fee. Your webhook code
+branches on `method`: `card`, then `paypal`, then `else` for crypto. One-time payments,
+subscriptions every 30 or 365 days, and a devnet sandbox with test USDC.
 
 ## What your agent can do with it
 
 **Build**
 - A checkout route, pay button and webhook route for Next.js, Express, Hono (Node or Cloudflare
   Workers), React or a plain HTML page
-- Subscriptions: recurring prices, renewals, failed renewals, cancelling; by crypto or card
-- Card payments beside crypto, scan to pay, Pay by transfer from an exchange and its
+- Subscriptions: recurring prices, renewals, failed renewals, cancelling; by crypto, card or PayPal
+- Card and PayPal payments beside crypto, scan to pay, Pay by transfer from an exchange and its
   `transfer.refund_due` event, refund totals
 - Invoices and receipts, and the events of payment links and shops
 
 **Test and ship**
-- Devnet with a test key and test USDC, Stripe test cards, signed sample events, `test.event`
+- Devnet with a test key and test USDC, Stripe test cards, a PayPal sandbox app, signed sample
+  events, `test.event`
 - A go-live checklist, fast webhook answers, reconciliation from `GET /v1/events`, monitoring
 
 **Explain and debug**
@@ -70,6 +74,8 @@ After installing, ask your agent:
 > Add a monthly plan to my Hono app and let signed-in users cancel it.
 
 > How do I test this without real money?
+
+> Accept PayPal on my checkout.
 
 > A customer paid by transfer from an exchange and sent too much. What do I do?
 
@@ -111,11 +117,11 @@ environment.
 └── references/
     ├── quickstart.md            # a one-time payment end to end in Next.js, Express or Hono
     ├── checkout.md              # session fields, the one-time url, reissue, cancel, statuses, discount fields
-    ├── payment-methods.md       # wallet, card through Stripe, Pay by transfer, scan to pay, a transfer that did not arrive
-    ├── subscriptions.md         # recurring prices, renewals, failures, cancelling, card subscriptions
+    ├── payment-methods.md       # wallet, card through Stripe, PayPal, Pay by transfer, scan to pay, a transfer that did not arrive
+    ├── subscriptions.md         # recurring prices, renewals, failures, cancelling, card and PayPal subscriptions
     ├── webhooks.md              # the route, URL check, signatures, 22 event types, retries, failing signatures
-    ├── refunds-and-disputes.md  # card and crypto refunds, disputes, refund totals, Transfer refunds
-    ├── testing.md               # devnet (Test mode), before approval, test cards, the CLI
+    ├── refunds-and-disputes.md  # card, PayPal and crypto refunds, disputes, refund totals, Transfer refunds
+    ├── testing.md               # devnet (Test mode), before approval, test cards, PayPal sandbox, the CLI
     ├── production.md            # go-live checklist, switching to Live mode, reliability, monitoring
     ├── no-code.md               # payment links, shop, community access, coupons, the Shop application
     ├── invoices.md              # write and send an invoice, recorded transfers, the invoice API and events
@@ -139,7 +145,7 @@ any code you give an agent.
 Every fact comes from the Fianto docs at https://docs.fianto.xyz. Each reference file links the
 pages it is based on, and agents read `<page>.md` from there for anything the skill leaves out. When
 Fianto's API, SDK or docs change, update the matching reference and bump `version` in the
-`SKILL.md` frontmatter (now 0.8.0). Keep `SKILL.md` under 500 lines.
+`SKILL.md` frontmatter (now 0.9.0). Keep `SKILL.md` under 500 lines.
 
 ## Links
 

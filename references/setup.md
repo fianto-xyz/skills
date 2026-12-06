@@ -3,7 +3,8 @@
 Live pages: https://docs.fianto.xyz/merchants/create-account.md,
 https://docs.fianto.xyz/merchants/set-up-your-business.md, https://docs.fianto.xyz/merchants/review-and-approval.md,
 https://docs.fianto.xyz/merchants/developers-settings.md, https://docs.fianto.xyz/merchants/products-and-prices.md,
-https://docs.fianto.xyz/merchants/card-payments.md, https://docs.fianto.xyz/developers/authentication.md
+https://docs.fianto.xyz/merchants/card-payments.md, https://docs.fianto.xyz/merchants/paypal-payments.md,
+https://docs.fianto.xyz/developers/authentication.md
 
 The merchant does every step here in the dashboard at merchant.fianto.xyz. An agent cannot. When a
 developer's credentials are missing, find the step they are on and walk them through it.
@@ -80,7 +81,7 @@ the truth.
 
 | Where | What |
 |---|---|
-| Sidebar **Mode** picker | "Live mode" (Solana mainnet, real USDC) or "Test mode" (Solana devnet, test USDC). Keys, webhook URLs, products and Stripe keys are set per mode |
+| Sidebar **Mode** picker | "Live mode" (Solana mainnet, real USDC) or "Test mode" (Solana devnet, test USDC). Keys, webhook URLs, products, Stripe keys and PayPal keys are set per mode |
 | **Developers** → **API keys** tab | The keys list: name, App ID, last characters of the secret, webhook status |
 | **Developers** → **Build with an agent** tab | The command or prompt that adds this skill to a coding agent |
 | **Developers** → **Call the API** tab | A summary of how to open a checkout, the events and the routes |
@@ -88,7 +89,7 @@ the truth.
 | An API key's page → **Webhook** | URL, **Show signing secret**, **Roll signing secret**, **Send test event** (when Active), **Verify again** |
 | An API key's page → **Deliveries** | Each delivery and its status; **Deliver again** |
 | An API key's page → **Disable** | Permanent: revokes its secrets, stops its webhook, cancels pending deliveries. Ask the user first |
-| Settings → **Payment methods** | **Cards through Stripe** (connect the merchant's Stripe account, tick **Card payments**, **Card subscriptions**) |
+| **Payment methods** (sidebar, first under Settings) | One row per way to pay. The **Card** and **PayPal** pages have **Balance**, **Disputes** and **Settings** tabs. **Card** → **Settings**: **Cards through Stripe** (connect the merchant's Stripe account, tick **Card payments**, **Card subscriptions**). **PayPal** → **Settings**: **Connect PayPal** (owner only: the PayPal app's **Client ID** and **Secret**), **PayPal payments**, **PayPal subscriptions** |
 | Settings → **Invoices** | Who issues invoices, legal details, numbering, tax (invoices.md) |
 
 Rolling a secret: "The old secret" offers "Stop the old one now" (preselected), "Keep the old one for

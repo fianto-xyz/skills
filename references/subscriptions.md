@@ -5,15 +5,19 @@ https://docs.fianto.xyz/get-started/subscriptions-quickstart.md,
 https://docs.fianto.xyz/concepts/subscription-lifecycle.md,
 https://docs.fianto.xyz/concepts/subscriptions-program.md,
 https://docs.fianto.xyz/developers/card-payments.md#card-subscriptions,
-https://docs.fianto.xyz/merchants/card-subscriptions.md
+https://docs.fianto.xyz/merchants/card-subscriptions.md,
+https://docs.fianto.xyz/developers/card-payments.md#paypal-subscriptions,
+https://docs.fianto.xyz/merchants/paypal-payments.md#paypal-subscriptions,
+https://docs.fianto.xyz/payers/paying-with-paypal.md#subscriptions-with-paypal,
+https://docs.fianto.xyz/payers/cancel-a-subscription.md
 
 A subscription charges the payer the same price every **30 days** (`MONTH`) or **365 days**
 (`YEAR`). These are counted in days, not calendar months, and there are no other intervals. Say
 "every 30 days", not "monthly", when you write payer-facing text. On your own site, subscriptions
 need the API. Without code, a payment link or a shop can sell a recurring price too (no-code.md).
 
-Contents: Steps · Events · Renewals · Cancel · Discount codes · Card subscriptions · Money ·
-Errors · Common mistakes
+Contents: Steps · Events · Renewals · Cancel · Discount codes · Card subscriptions · PayPal
+subscriptions · Money · Errors · Common mistakes
 
 ## Steps
 
@@ -82,7 +86,7 @@ export const POST = Webhooks({
 
 | Event | What to do |
 |---|---|
-| `subscription.created` | First period paid (crypto: subscribe transaction finalized; card: first charge paid). Status `ACTIVE`. Grant access |
+| `subscription.created` | First period paid (crypto: subscribe transaction finalized; card: first charge paid; PayPal: PayPal reported the first charge's capture completed). Status `ACTIVE`. Grant access |
 | `subscription.renewed` | A renewal was paid. Extend access to `data.current_period_end`. A `PAST_DUE` subscription is `ACTIVE` again |
 | `subscription.payment_failed` | A counted renewal failure. `data.failure` = `{ reason, attempt_no, next_attempt_at }` |
 | `subscription.past_due` | First counted failure of an `ACTIVE` subscription (sent once, with `payment_failed`). Warn the user |
@@ -126,7 +130,8 @@ await fianto.subscriptions.cancel(subscriptionId, { at: 'period_end' }); // or {
 - Ask the user before cancelling a real subscription (security.md).
 
 Payers can cancel themselves at **fianto.xyz/my** (the payer portal). It takes effect at the period
-end and sends `subscription.cancel_scheduled` with `PAYER_CANCELED`.
+end and sends `subscription.cancel_scheduled` with `PAYER_CANCELED`. A PayPal subscriber has no
+cancel at fianto.xyz/my: see PayPal subscriptions below.
 
 **Changing a price.** Prices are never edited. Add a new price for new subscribers; existing ones
 keep paying the old one. Ending a recurring price in the dashboard cancels each of its active
@@ -142,20 +147,49 @@ discounted: the first, the first N, or every charge. On the subscription, `amoun
 
 ## Card subscriptions
 
-The merchant turns them on separately from card payments: Settings → Payment methods → **Card
-subscriptions** (four more Stripe key permissions and accepting an addendum). While they are off,
-`payment_methods: ['card']` on a subscription session answers 422 `payment_method_unavailable`.
+The merchant turns them on separately from card payments: **Payment methods** (sidebar, under
+Settings) → **Card** → **Settings** tab → **Card subscriptions** switch (four more Stripe key
+permissions and accepting an addendum). While they are off, `payment_methods: ['card']` on a
+subscription session answers 422 `payment_method_unavailable`.
 
 - Same integration: the same session, the same `subscription.*` events, the same cancel.
 - The data reads `method: 'card'`, `gateway: 'stripe'`, `card` (`{ brand, last4 }`), `currency:
   'USD'`, fees `"0"`, `plan_id` `null`, `customer.wallet` `null`. Branch `method === 'card'`, then
-  `else`.
+  `method === 'paypal'`, then `else`.
 - The card is saved in the merchant's Stripe account and charged every 30 or 365 days, in US
   dollars, with no Fianto fee and no network fee.
 - Extra `failure.reason` values: `CARD_DECLINED`, `CARD_EXPIRED`, `CARD_UNUSABLE`,
   `AUTHENTICATION_REQUIRED` (these use a try), `GATEWAY_ERROR`, `GATEWAY_UNAVAILABLE` (these do not).
 - A card subscriber gets emails about their subscription and signs in to fianto.xyz/my with their
   email and a code.
+
+## PayPal subscriptions
+
+PayPal subscriptions are a separate switch, **PayPal subscriptions**, on the Settings tab of the
+merchant's PayPal page. A first PayPal connection starts with it off. The payer saves their PayPal
+account once, and Fianto charges it each period, every 30 or 365 days. They are not open to every
+merchant: the switch turns on only when the merchant's PayPal app may save payment methods, and for
+live payments PayPal must approve that. A PayPal subscription session also needs at least $1.00, today and on the list price. While
+PayPal cannot serve it, `payment_methods: ['paypal']` on a subscription session answers 422
+`payment_method_unavailable` with `method: "paypal"`.
+
+- Same integration: the same session, the same `subscription.*` events, the same
+  `POST /v1/subscriptions/{id}/cancel`.
+- The data reads `method: 'paypal'`, `gateway: 'paypal'`, `card` `null`, `customer.wallet` `null`,
+  and a charge's `payment.signature` `null`. In `GET /v1/subscriptions/{id}`, `paypal_account` is
+  `{ email, saved_at, consent }`, or `null` when none is recorded.
+- A failed charge's `failure.reason` uses the card names: `CARD_DECLINED`, `CARD_UNUSABLE` (these
+  use a try) or `GATEWAY_ERROR` (this one does not). `subscription.payment_failed` is sent for
+  `CARD_DECLINED` and `CARD_UNUSABLE`.
+- When Fianto cannot charge the PayPal account for a renewal, it emails the payer "Update PayPal to
+  keep paying" the merchant, with an **Update PayPal** button: "Update PayPal by" the date it gives,
+  "or the subscription ends." Fianto sends its subscription emails to the email of the payer's PayPal
+  account.
+- **Cancelling.** fianto.xyz/my has no cancel for a PayPal subscription. The payer cancels with the
+  link "Manage or cancel your subscription" in one of Fianto's subscription emails, or asks the
+  merchant. The merchant cancels it from its page in **Subscriptions**, or your server calls
+  `POST /v1/subscriptions/{id}/cancel`. The period already paid runs to its end when the payer
+  cancels.
 
 ## Money (crypto)
 

@@ -39,6 +39,7 @@ Export names differ: `@fianto/nextjs` exports `Checkout` and `Webhooks` (capital
 | A test key selects devnet by itself; key and network checks | 0.6.0 |
 | Card payments: `payment_methods`, card types, `usd` / `money`, `refundDelta`, card samples, payment, dispute and invoice callbacks | 0.7.0 |
 | `transfer.refund_due`: `onTransferRefundDue`, its type, `sampleEvent('transfer.refund_due')`, `fianto trigger transfer.refund_due`; `ErrorCode` gains the Scan to pay codes `solana_pay_key_invalid` and `solana_pay_unavailable` | 0.8.0 (the next release after 0.7.0) |
+| PayPal: `PaypalPayment`, `sampleEvent(type, { method: 'paypal' })`, `fianto trigger … --method paypal`, the checkout handler's PayPal sentence for `payment_method_unavailable`, lists without `crypto` counted as the same terms; `ErrorCode` gains `gateway_not_found` | 0.9.0 |
 
 Upgrading to 0.8.0 is a type-level change: an exhaustive `switch (event.type)` with a `never` check
 needs a `transfer.refund_due` case or a `default:`.
@@ -106,7 +107,7 @@ fianto.orders.list({ limit: 100 }))` walks every item.
 ## Amounts
 
 No floating point. Amounts come back as 6-decimal base units of the record's
-`currency`: `"USDC"` for crypto, `"USD"` for card.
+`currency`: `"USDC"` for crypto, `"USD"` for card or PayPal.
 
 ```ts
 import { money, usd, usdc } from '@fianto/sdk';
@@ -124,10 +125,12 @@ money.format('25000000', 'USDC');            // '25.00 USDC'
 `usdc.toBaseUnits` throws `UsdcError`; `usd.*` and `money.format` (an unknown currency too) throw
 `AmountError` (`invalid_amount`), of which `UsdcError` is a subclass.
 
-Responses are typed by rail. `Payment` is `CryptoPayment | CardPayment`, `Subscription` is
-`CryptoSubscription | CardSubscription` (a card subscription's `customer.wallet` is `null`), and
-`Order['payment']` and `CheckoutSession['payment']` are unions on `method` too. Narrow on `method`
-before reading `signature` or `card`:
+Responses are typed by rail. `Payment` is `CryptoPayment | CardPayment | PaypalPayment`
+(`PaypalPayment` from 0.9.0), and `Subscription`, `Order['payment']` and `CheckoutSession['payment']`
+are unions on `method` too (a card or PayPal subscription's `customer.wallet` is `null`). Narrow on
+`method` before reading `signature` or `card`, in this order: card, then PayPal, then `else` for
+crypto. An `if card … else` sends a PayPal payment into the crypto branch, where `signature` is
+`null`:
 
 ```ts
 import { Fianto } from '@fianto/sdk';
@@ -138,6 +141,8 @@ const fianto = new Fianto();
 const payment = await fianto.payments.retrieve(paymentId);
 if (payment.method === 'card') {
   console.log(payment.card?.brand, payment.card?.last4); // either half can be null
+} else if (payment.method === 'paypal') {
+  console.log(payment.customer.email); // no signature and no card
 } else {
   console.log(payment.signature); // the Solana signature
 }
@@ -159,14 +164,17 @@ event types or a `default:` branch.
 Only `POST` (else 405 `method_not_allowed`), and only same-origin: `Sec-Fetch-Site: same-origin` or an
 `Origin` in `allowedOrigins` (else 403 `forbidden_origin`; a sibling subdomain is refused too). Answers 200 `{ id, url }`.
 Same `order_id` with an open session and the same terms → reissues its link; different terms → 409
-`order_session_mismatch` (also a switch of `payment_methods` to or from `['card']`, with
-`fields: ['payment_methods']`).
+`order_session_mismatch` (also a switch of `payment_methods` between a list without `crypto` and a
+list with `crypto` or no list, with `fields: ['payment_methods']`). The handler sees only whether a
+list leaves crypto out: from 0.9.0, `['card']`, `['paypal']` and `['card', 'paypal']` count as the
+same terms, and so do every list with `crypto` and no list.
 
 Errors reach the browser as `{ error: { code, message } }`, each with the SDK's own message, only for
 an allowlist: `payment_in_progress`, `order_already_paid`, `checkout_unavailable`, `order_id_in_use`,
 `rate_limited`, `session_not_reissuable`, `plan_limit_reached`, `order_session_mismatch`,
 `merchant_token_account_missing`, `payment_method_unavailable` ("Card payment is not available for
-this checkout."), the 503 answers `checkout_busy`, `service_busy` and `subscriptions_paused` (with
+this checkout.", or from 0.9.0 "PayPal payment is not available for this checkout." when the refused
+method is PayPal), the 503 answers `checkout_busy`, `service_busy` and `subscriptions_paused` (with
 `Retry-After`), and the validation codes for your own params (`validation_failed`, `url_insecure`,
 `amount_or_price_required`, `amount_out_of_range`, `amount_not_allowed`, `expires_at_out_of_range`,
 `mode_not_supported`, `price_id_required`, `price_not_found`, `price_ended`, `product_ended`,

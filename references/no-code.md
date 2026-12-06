@@ -4,7 +4,8 @@ Live pages: https://docs.fianto.xyz/get-started/do-i-need-a-developer.md,
 https://docs.fianto.xyz/merchants/payment-links.md, https://docs.fianto.xyz/merchants/payment-links-create.md,
 https://docs.fianto.xyz/merchants/shop.md, https://docs.fianto.xyz/merchants/shop-communities.md,
 https://docs.fianto.xyz/merchants/shop-apps.md, https://docs.fianto.xyz/merchants/coupons.md,
-https://docs.fianto.xyz/developers/payment-link-sales.md, https://docs.fianto.xyz/developers/shop-sales.md
+https://docs.fianto.xyz/developers/payment-link-sales.md, https://docs.fianto.xyz/developers/shop-sales.md,
+https://docs.fianto.xyz/merchants/paypal-payments.md#when-paypal-is-offered
 
 A merchant does not need a developer to sell from a payment link or a Fianto shop. Code is needed
 only to take payments on their own site or app (quickstart.md), or to react to these sales in their
@@ -42,8 +43,8 @@ one product. A one-time price makes a one-time payment; a recurring price makes 
 
 What to know:
 
-- Each opening starts a fresh checkout. The payer pays from a wallet, or by card when card payments
-  are on. Fees are added as on any checkout.
+- Each opening starts a fresh checkout. The payer pays from a wallet, by card when card payments
+  are on, or with PayPal when PayPal payments are on. Fees are added as on any checkout.
 - Statuses: Open, Closed (you closed it), Unavailable (its price or product ended), Ended (end date
   passed), Full (limit reached). Only Open takes payments. You close and reopen a link; you cannot
   delete it.

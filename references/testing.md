@@ -1,7 +1,8 @@
 # Testing without real money, and the CLI
 
 Live pages: https://docs.fianto.xyz/developers/devnet.md, https://docs.fianto.xyz/developers/testing.md,
-https://docs.fianto.xyz/developers/cli.md, https://docs.fianto.xyz/developers/card-payments.md#test-on-devnet
+https://docs.fianto.xyz/developers/cli.md, https://docs.fianto.xyz/developers/card-payments.md#test-on-devnet,
+https://docs.fianto.xyz/developers/testing.md#test-paypal-payments
 
 There are four ways to test. Use them in this order:
 
@@ -10,8 +11,8 @@ There are four ways to test. Use them in this order:
 3. **A real `test.event`**: checks that Fianto can reach your deployed webhook URL.
 4. **`fianto events tail`**: forwards your application's real events to your machine.
 
-Contents: Devnet · Before approval · Test card payments · Signed samples · test.event · events tail ·
-CLI reference · Common mistakes
+Contents: Devnet · Before approval · Test card payments · Test PayPal payments · Signed samples ·
+test.event · events tail · CLI reference · Common mistakes
 
 ## Devnet (Test mode)
 
@@ -72,13 +73,13 @@ Until approval:
   popup posts no message to your page.
 - **No webhooks**: no URL can be set. Follow a payment by reading the session or its order.
 - At most 5 new subscription plans in 24 hours (429 `plan_limit_reached`).
-- No card is offered (`["card"]` → 422 `payment_method_unavailable`).
+- No card and no PayPal is offered (`["card"]` or `["paypal"]` → 422 `payment_method_unavailable`).
 - A REJECTED merchant cannot use devnet.
 
 ## Test card payments
 
-The merchant connects Stripe **test** keys (`pk_test_…`, `rk_test_…`) in Test mode, under Settings
-→ Payment methods → **Cards through Stripe**. Live Stripe keys work only in Live mode. This needs an
+The merchant connects Stripe **test** keys (`pk_test_…`, `rk_test_…`) in Test mode, on
+**Payment methods** → **Card** → **Settings** tab → **Cards through Stripe**. Live Stripe keys work only in Live mode. This needs an
 approved merchant. Then pay with Stripe's test cards. Stripe says: "Use a valid future date, such as
 **12/34**." and "Use any three-digit CVC (four digits for American Express cards)."
 
@@ -88,6 +89,18 @@ approved merchant. Then pay with Stripe's test cards. Stripe says: "Use a valid 
 | `4000000000000002` | A generic decline |
 | `4000000000000259` | Succeeds, then Stripe opens a fraudulent dispute |
 | `4000000000000077` | Funds go straight to the available balance |
+
+## Test PayPal payments
+
+In Test mode (devnet) the merchant connects the **Client ID** and **Secret** of a PayPal **sandbox**
+app, on **Payment methods** → **PayPal** → **Settings** tab. Live PayPal keys are refused on devnet,
+and sandbox keys on mainnet. PayPal is offered on devnet only once the merchant is approved. There is
+no test payment button for PayPal.
+
+To try your route without a payment, send the PayPal form of a sample (CLI and SDK 0.9.0 or later):
+`fianto trigger order.paid --method paypal --forward-to <url>`, or
+`sampleEvent('order.paid', { method: 'paypal' })` in a test. Check that it reaches your PayPal
+branch, not your crypto one.
 
 ## Signed samples
 
@@ -100,13 +113,16 @@ npx @fianto/cli trigger order.paid --forward-to http://localhost:3000/api/webhoo
 # → 200 order.paid (local sample)
 npx @fianto/cli trigger order.paid --method card --forward-to http://localhost:3000/api/webhooks/fianto
 # → 200 order.paid (local card sample)
+npx @fianto/cli trigger order.paid --method paypal --forward-to http://localhost:3000/api/webhooks/fianto
+# → 200 order.paid (local PayPal sample)
 ```
 
 - Any event type works, such as `subscription.created`, `order.expired` or `payment.refunded`.
   `transfer.refund_due` needs CLI 0.8.0 or later. Sample ids are fake (`sample_order_1001`).
-- `--method card` (CLI 0.7.0+) builds the card form. `payment.disputed` is card only. `--method
-  card` on `order.expired`, the invoice events, `transfer.refund_due` or `test.event` is a usage
-  error (exit 2).
+- `--method card` (CLI 0.7.0+) builds the card form, and `--method paypal` (CLI 0.9.0+) the PayPal
+  form (the same, with `card` null). `payment.disputed` is card or PayPal only. `--method card` or
+  `--method paypal` on `order.expired`, the invoice events, `transfer.refund_due` or `test.event` is
+  a usage error (exit 2).
 - `--forward-to` must be `localhost`, `127.0.0.0/8` or `[::1]` unless you add `--allow-remote`. Do
   not point it at production: a sample signed with the real secret looks real (security.md).
 - The sample carries `network: "mainnet"` unless you pass `--network devnet`.
@@ -120,8 +136,9 @@ const { body, headers } = await signWebhook({ event: sampleEvent('order.paid'), 
 await fetch('http://localhost:3000/api/webhooks/fianto', { method: 'POST', headers, body });
 ```
 
-`sampleEvent('order.paid', { method: 'card' })` builds the card form. `sampleVerificationEvent()`
-builds the URL check.
+`sampleEvent('order.paid', { method: 'card' })` builds the card form, and from 0.9.0
+`sampleEvent('order.paid', { method: 'paypal' })` the PayPal form (a UUID refund id and a `fian_ppd_`
+dispute id). `sampleVerificationEvent()` builds the URL check.
 
 ## A real `test.event`
 
@@ -161,7 +178,7 @@ The CLI reads the **shell environment, not `.env`**. Export the variables or pas
 | `fianto events list [--type T] [--limit N]` | One page of events, newest first |
 | `fianto events get <evt_id>` | One event as JSON |
 | `fianto events tail --forward-to URL` | Forward real events to a URL |
-| `fianto trigger <type> --forward-to URL [--method card]` | A signed local sample |
+| `fianto trigger <type> --forward-to URL [--method card\|paypal]` | A signed local sample |
 | `fianto trigger test.event` | A real delivery to the verified URL |
 | `fianto sign --payload file.json` | Sign a body and print a curl command |
 

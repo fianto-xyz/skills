@@ -31,7 +31,7 @@ request (`REQ-…`), which works the same but is not a tax invoice.
 6. **Copy link** and send it yourself. Fianto does not email it. The link is
    `https://checkout.fianto.xyz/i/<code>`; the PDF carries it too, with a QR code.
 
-The client opens the link and pays in USDC (or by card when card payments are on) on Fianto's
+The client opens the link and pays in USDC (or by card or with PayPal when those are on) on Fianto's
 checkout. On crypto the service fee and network fee are added. No discount code can be used. When
 the payment is final, the invoice is **Paid**. Fianto does not send reminders for overdue invoices.
 
@@ -64,8 +64,8 @@ payer portal at fianto.xyz/my. Fianto does not email documents.
 
 - **Refund a crypto payment:** on the paid invoice, **Record a refund** → **Send it from your
   wallet** (Fianto builds the transfer, the merchant signs, a credit note follows once it is found
-  on Solana), or **I already sent it** with the signature. A card payment is refunded from its
-  payment page (refunds-and-disputes.md).
+  on Solana), or **I already sent it** with the signature. A card or PayPal payment is refunded from
+  its payment page (refunds-and-disputes.md).
 - **Void** an open invoice: its link stops working, and an invoice gets a full credit note (a payment request gets none).
 - An issued document is never edited or deleted. A credit note corrects it.
 - An invoice paid by **Pay by transfer** reads "Paid by transfer", and its refund tools refuse: the
@@ -120,7 +120,7 @@ Errors: 404 `invoice_not_found` (not this application's, a written invoice, a dr
 | `invoice.paid` | A written invoice or payment request is paid, by its link or by recorded transfers |
 | `invoice.payment_recorded` | A recorded transfer (`fian_xpay_…`) was applied. Not the document object: `amount`, `amount_paid`, `amount_due` |
 | `invoice.voided` | An open written invoice or payment request was voided |
-| `credit_note.issued` | A credit note: after a void, a refund found on Solana, a card refund, or company details added |
+| `credit_note.issued` | A credit note: after a void, a refund found on Solana, a card refund, a PayPal refund, or company details added |
 
 They go to the endpoint of the application the document belongs to: yours for payments through
 your application, the Shop application's for documents the merchant wrote. Callbacks:

@@ -1,18 +1,19 @@
 ---
 name: fianto
-description: Use when someone wants to take USDC or other crypto payments, card payments into their own Stripe account, or subscriptions with Fianto (fianto.xyz), or asks how to add a Fianto checkout, pay button or webhook; when code imports @fianto/sdk, @fianto/nextjs, @fianto/express, @fianto/hono, @fianto/js, @fianto/react or @fianto/cli, or calls api.fianto.xyz; when the task is testing with test USDC on devnet, going live, refunds, disputes, a payer who paid by transfer from an exchange such as Binance, overpaid or says the money did not arrive (transfer.refund_due), scan to pay, payment links, a shop, discount codes or invoices; or when debugging Fianto errors such as invalid_webhook, invalid_api_credentials, api_key_wrong_network, payment_method_unavailable, merchant_token_account_missing, BodyAlreadyParsedError or a checkout url of null.
+description: Use when someone wants to take USDC or other crypto payments, card payments into their own Stripe account, PayPal payments into their own PayPal account, or subscriptions with Fianto (fianto.xyz), or asks how to add a Fianto checkout, pay button or webhook; when code imports @fianto/sdk, @fianto/nextjs, @fianto/express, @fianto/hono, @fianto/js, @fianto/react or @fianto/cli, or calls api.fianto.xyz; when the task is testing with test USDC on devnet, going live, refunds, disputes, a payer who paid by transfer from an exchange such as Binance, overpaid or says the money did not arrive (transfer.refund_due), scan to pay, payment links, a shop, discount codes or invoices; or when debugging Fianto errors such as invalid_webhook, invalid_api_credentials, api_key_wrong_network, payment_method_unavailable, merchant_token_account_missing, BodyAlreadyParsedError or a checkout url of null.
 metadata:
   author: fianto
-  version: "0.8.0"
+  version: "0.9.0"
 ---
 
 # Fianto
 
 Fianto is a hosted checkout page. A business (the merchant) uses it to take USDC on the Solana
-blockchain, and card payments once it connects its own Stripe account. The merchant's server asks
-Fianto for a checkout link, the customer (the payer) pays on Fianto's page, and Fianto tells the
-server by a signed webhook when the money has arrived. Crypto goes straight to the merchant's wallet
-and card money straight to the merchant's Stripe account: Fianto never holds it.
+blockchain, card payments once it connects its own Stripe account, and PayPal payments once it
+connects its own PayPal app. The merchant's server asks Fianto for a checkout link, the customer
+(the payer) pays on Fianto's page, and Fianto tells the server by a signed webhook when the money
+has arrived. Crypto goes straight to the merchant's wallet, card money straight to the merchant's
+Stripe account, and PayPal money straight to the merchant's PayPal account: Fianto never holds it.
 
 ## Words you need
 
@@ -27,14 +28,14 @@ and card money straight to the merchant's Stripe account: Fianto never holds it.
 | Checkout session | One checkout link (`fian_cs_…`) your server creates for one of your orders. Its `url` is the page you send the payer to |
 | `order_id` | Your own id for the purchase. Fianto keeps it and sends it back in every event |
 | Order | Fianto's record of a one-time purchase (`fian_ord_…`): `PENDING`, `PAID` or `EXPIRED` |
-| Payment | One attempt to pay (`fian_pay_…`). Crypto or card |
+| Payment | One attempt to pay (`fian_pay_…`). Crypto, card or PayPal. Its `method` says which: `crypto`, `card` or `paypal` |
 | Customer | Who paid (`fian_cus_…`): wallet, email (as typed, not verified), your `customer_reference` |
 | Subscription | A price charged again every 30 or 365 days (`fian_sub_…`). It has no order |
 | Product, price | Made in the dashboard only. A price (`fian_price_…`) is one-time or recurring |
 | Webhook, event | A signed `POST` Fianto sends your server when something happens, such as `order.paid`. The signing secret is `whsec_…` |
-| Base units | Amounts Fianto sends back are whole-number strings with 6 decimals: `"25000000"` is 25 USDC (or $25.00 for a card). You send prices as decimal strings, such as `"25.00"` |
+| Base units | Amounts Fianto sends back are whole-number strings with 6 decimals: `"25000000"` is 25 USDC (or $25.00 for a card or PayPal payment). You send prices as decimal strings, such as `"25.00"` |
 | Service fee | A percentage of the price set by Fianto, 0 % during the beta. The payer pays it on top of your price |
-| Network fee | A flat fee in USDC (currently 0.01 USDC) that the payer pays on top on crypto payments. Fianto pays the Solana fee (SOL) itself. A card payment has neither fee |
+| Network fee | A flat fee in USDC (currently 0.01 USDC) that the payer pays on top on crypto payments. Fianto pays the Solana fee (SOL) itself. A card or PayPal payment has neither fee |
 | Confirmed, finalized | A Solana payment is first confirmed (can still be undone), then finalized (final). The payer sees success at confirmed. Fianto marks the order paid and sends the webhook only at finalized |
 
 ## Before you write code
@@ -54,12 +55,12 @@ and card money straight to the merchant's Stripe account: Fianto never holds it.
 |---|---|
 | Accept a one-time payment on a site (Next.js, Express or Hono), end to end | references/quickstart.md |
 | Session fields, the one-time `url`, reissue, cancel, statuses, discount fields, checkout errors | references/checkout.md |
-| Card payments, the wallet, Pay by transfer from an exchange, scan to pay; `payment_methods` | references/payment-methods.md |
+| Card payments, PayPal payments, the wallet, Pay by transfer from an exchange, scan to pay; `payment_methods` | references/payment-methods.md |
 | A customer sent money from an exchange and says it did not arrive | references/payment-methods.md ("A customer says their transfer did not arrive") |
-| Sell a monthly or yearly plan; renewals, failed renewals, cancelling | references/subscriptions.md |
+| Sell a plan every 30 or 365 days; renewals, failed renewals, cancelling; card and PayPal subscriptions | references/subscriptions.md |
 | Webhook route, signatures, all 22 event types, retries, a signature that fails | references/webhooks.md |
 | Refund a payment, disputes, refund totals, a payer who overpaid or paid late by transfer | references/refunds-and-disputes.md |
-| Test without real money: devnet, test cards, the CLI, signed samples | references/testing.md |
+| Test without real money: devnet, test cards, a PayPal sandbox app, the CLI, signed samples | references/testing.md |
 | Go live: checklist, reliability, monitoring | references/production.md |
 | Sell with no code: payment links, a shop, Telegram or Discord community access, discount codes | references/no-code.md |
 | Invoices and receipts: invoice a client, read documents and PDFs from the API | references/invoices.md |
@@ -98,8 +99,11 @@ For anything these files do not cover, read the live page as Markdown:
    again", never "you were not charged".
 9. **Wire `onError` and `onVerificationError`.** The browser sees most server failures only as
    500 `internal_error`, and a wrong webhook secret only as 400. These callbacks show the real cause.
-10. **Branch on card, else crypto.** Write `if (x.method === 'card') { … } else { … }`, never
-    `=== 'crypto'`: old events have no `method` key, and they are crypto.
+10. **Branch on card, then PayPal, else crypto.** Write
+    `if (x.method === 'card') { … } else if (x.method === 'paypal') { … } else { … }`, never
+    `=== 'crypto'`: old events have no `method` key, and they are crypto. The old rule, `=== 'card'`
+    then `else`, sends a PayPal payment into the crypto branch, where `signature` is null. Fix that
+    before the merchant connects PayPal.
 11. **Never invent.** If a field, event, header, route or flag is in neither this skill nor the live
     docs, say it is unknown. Do not write a guess into code.
 
@@ -111,7 +115,7 @@ Old marketing pages, blog posts and other payment APIs use names Fianto does not
 |---|---|
 | `Authorization: Bearer …`, `X-App-Id`, `app_test_` / `app_live_` keys, a publishable key | HTTP Basic `app_id:app_secret`: `fian_app_…` with `fian_sk_live_…` (mainnet) or `fian_sk_test_…` (devnet). No browser key |
 | `POST /v1/checkout/sessions` | `POST /v1/checkout-sessions` |
-| `token`, `currency`, `interval`, `plan` fields when creating a session | Unknown fields fail with 400 `validation_failed`. There is no currency field: `amount` is a decimal USDC string, and a card pays the same figure in US dollars (1:1). `payment_methods` picks crypto and/or card. The interval comes from a recurring price |
+| `token`, `currency`, `interval`, `plan` fields when creating a session | Unknown fields fail with 400 `validation_failed`. There is no currency field: `amount` is a decimal USDC string, and a card pays the same figure in US dollars (1:1). `payment_methods` picks any of `crypto`, `card` and `paypal`. The interval comes from a recurring price |
 | `payment.succeeded`, `payment.completed`, `payment.failed`, `session.expired`, `subscription.canceled` | `order.paid`, `checkout.session.expired`, `order.expired`, `subscription.ended`, `payment.refunded` and the rest of the 22 types (references/webhooks.md) |
 | `x-fianto-signature`, `Fianto-Signature`, a hex HMAC | Standard Webhooks: `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64>` |
 | The order id in `data.metadata.order_id` | `data.order_id` |

@@ -84,9 +84,9 @@ Your receiver checks the timestamp (300 seconds by default). Keep the server clo
 | `checkout.session.canceled` | You or the payer cancelled. Also a subscription session whose link went out of date. No order event |
 | `order.paid` | The order's payment succeeded. **Fulfil here.** Also for a late payment on an expired or cancelled session, unless a newer session exists |
 | `order.expired` | Sent with `checkout.session.expired` by the expiry sweep. An expired order can still become paid |
-| `order.duplicate_payment` | Another transfer for an order already paid (crypto: the USDC is in the merchant's wallet), or a card charge Fianto refunded in full by itself |
-| `payment.refunded` | A payment's `refunded_amount` moved, on either rail |
-| `payment.disputed` | A cardholder opened a dispute, and each time its status changes |
+| `order.duplicate_payment` | Another transfer for an order already paid (crypto: the USDC is in the merchant's wallet), a card charge Fianto refunded in full by itself, or a PayPal payment Fianto automatically asks PayPal to refund in full |
+| `payment.refunded` | A payment's `refunded_amount` moved, for crypto, card or PayPal |
+| `payment.disputed` | A cardholder or a PayPal buyer opened a dispute, and each time its status changes |
 | `subscription.created` | First period paid. Grant access |
 | `subscription.renewed` | A renewal was paid |
 | `subscription.payment_failed` | A counted renewal failure |
@@ -118,8 +118,11 @@ refunds-and-disputes.md, subscriptions in subscriptions.md, invoices in invoices
 - **One exception:** a `transfer.refund_due` item of `kind: "sol"` is in lamports (9 decimals).
 - `amount` is the price, `fee_amount` the service fee, `network_fee_amount` the network fee,
   `total_amount` what the payer paid.
-- **Card or crypto:** `gateway` (`solana` or `stripe`) and `method` (`crypto` or `card`). Branch
-  `method === 'card'`, then `else`.
+- **Crypto, card or PayPal:** `gateway` (`solana`, `stripe` or `paypal`) and `method` (`crypto`,
+  `card` or `paypal`). Branch `method === 'card'`, then `method === 'paypal'`, then `else`. The old
+  rule, `=== 'card'` then `else`, sends a PayPal payment into the crypto branch, where `signature`
+  is null. A card or PayPal payment has `signature` and `customer.wallet` null, fees `"0"` and
+  `currency` `"USD"`; a PayPal payment's `card` is null too (payment-methods.md).
 - **Older events lack newer keys**, also when delivered again or read from `GET /v1/events`:
   `network_fee_amount` (before October 2026: read as `"0"`), the discount fields (before October
   2026), `gateway`, `method`, `refund_status`, `refunded_amount` (before November 2026: read as
@@ -130,8 +133,8 @@ refunds-and-disputes.md, subscriptions in subscriptions.md, invoices in invoices
   `customer.wallet: null`.
 - Ids carry their type: `fian_cs_` session, `fian_ord_` order, `fian_pay_` payment, `fian_cus_`
   customer, `fian_sub_` subscription, `fian_plan_` plan, `fian_price_` price, `fian_inv_` document,
-  `fian_xpay_` recorded transfer, `fian_ref_` card refund, `fian_dsp_` dispute, `fian_tri_` transfer
-  refund item, `evt_` event.
+  `fian_xpay_` recorded transfer, `fian_ref_` card refund, `fian_dsp_` card dispute, `fian_ppd_`
+  PayPal dispute, `fian_tri_` transfer refund item, `evt_` event.
 - **Shop, payment-link and written-invoice sales** go to the merchant's separate **Shop
   application** endpoint, with `order_id` `shop_…`, `plink_…` or `inv_…` (no-code.md). Your own
   application's endpoint never receives them.

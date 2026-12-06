@@ -1,7 +1,8 @@
-# Payment methods: wallet, card, transfer
+# Payment methods: wallet, card, PayPal, transfer
 
 Live pages: https://docs.fianto.xyz/developers/card-payments.md,
 https://docs.fianto.xyz/merchants/card-payments.md, https://docs.fianto.xyz/merchants/card-subscriptions.md,
+https://docs.fianto.xyz/merchants/paypal-payments.md, https://docs.fianto.xyz/payers/paying-with-paypal.md,
 https://docs.fianto.xyz/get-started/how-money-moves.md, https://docs.fianto.xyz/payers/paying-with-fianto.md,
 https://docs.fianto.xyz/merchants/pay-by-transfer.md,
 https://docs.fianto.xyz/payers/paying-with-fianto.md (sections "Scan to pay with your phone", "Paying by transfer"),
@@ -10,15 +11,17 @@ https://docs.fianto.xyz/developers/webhooks/events.md#transfers, https://docs.fi
 Your code is the same for every method. You create one checkout session, and the payer picks how to
 pay on Fianto's page. You only choose which methods to allow, with `payment_methods`.
 
-Contents: Choosing methods · Crypto wallet · Card through Stripe · Pay by transfer (and a transfer
-that did not arrive) · Scan to pay · One handler for every method · Common mistakes
+Contents: Choosing methods · Crypto wallet · Card through Stripe · PayPal · Pay by transfer (and a
+transfer that did not arrive) · Scan to pay · One handler for every method · Common mistakes
 
 ## Choosing methods
 
-`payment_methods` on `POST /v1/checkout-sessions` is optional: `["crypto"]`, `["card"]` or
-`["crypto", "card"]`. Leave it out to offer every method the merchant turned on. On a one-time
-session, `crypto` covers both a wallet payment and Pay by transfer. Card types need
-`@fianto/sdk` 0.7.0 or later.
+`payment_methods` on `POST /v1/checkout-sessions` is optional: one to three different values of
+`crypto`, `card` and `paypal`. Leave it out to offer every method the merchant turned on. Each value
+you leave out is not offered: `["card"]` is card alone, `["paypal"]` PayPal alone, `["card", "paypal"]`
+both without crypto, `["crypto"]` crypto alone. On a one-time session, `crypto` covers both a wallet
+payment and Pay by transfer. Card types need `@fianto/sdk` 0.7.0 or later, PayPal types 0.9.0 or
+later.
 
 ```ts
 import { Fianto, isFiantoError } from '@fianto/sdk';
@@ -45,10 +48,14 @@ try {
 }
 ```
 
-- **422 `payment_method_unavailable`** (`field: "payment_methods"`, extra key `method: "card"`, SDK
-  `err.method`) answers `["card"]` when no card can serve this checkout. The refused create makes no
-  session and no order. `["crypto", "card"]` or no `payment_methods` is never refused for card.
-  "Card payment is not available for this checkout." is enough to tell the payer.
+- **422 `payment_method_unavailable`** (`field: "payment_methods"`, extra key `method`, SDK
+  `err.method`) answers a list without `crypto` when none of its methods can serve this checkout.
+  `method` is `"card"` when the list holds `card`, else `"paypal"`. The refused create makes no
+  session and no order, so retry the same `order_id` with a list that holds `crypto`. A list that
+  holds `crypto`, or no `payment_methods`, is never refused with this code.
+- To tell the payer, "Card payment is not available for this checkout." or "PayPal payment is not
+  available for this checkout." is enough. From 0.9.0 the SDK's checkout handler sends the right one
+  of the two, picked by `method`.
 - To change the methods of an existing order, use a new `order_id`.
 
 ## Crypto wallet
@@ -65,9 +72,10 @@ reversed.
 
 ## Card through Stripe
 
-The merchant connects their **own** Stripe account in the dashboard (Settings → Payment methods →
-**Cards through Stripe** → **Connect Stripe**: a restricted key with the listed permissions, then
-the publishable and restricted keys), and ticks **Card payments**. You write no Stripe code. The
+The merchant connects their **own** Stripe account in the dashboard (sidebar, under Settings:
+**Payment methods** → **Card** → **Settings** tab → **Cards through Stripe** → **Connect Stripe**: a
+restricted key with the listed permissions, then the publishable and restricted keys), and ticks
+**Card payments**. You write no Stripe code. The
 payer pays in Stripe's checkout embedded in Fianto's page, in US dollars, 1:1 with the USDC price.
 The money goes into the merchant's Stripe account and never passes through Fianto.
 
@@ -96,8 +104,53 @@ What a card payment looks like:
 - A card charge on an order already paid is refunded in full automatically, and
   `order.duplicate_payment` carries `duplicate: { signature: null, amount, gateway: "stripe" }`.
 
-In the SDK, `Payment` is `CryptoPayment | CardPayment`. Narrow on `method` before you read
-`signature` or `card`.
+In the SDK, `Payment` is `CryptoPayment | CardPayment | PaypalPayment`. Narrow on `method` before
+you read `signature` or `card`.
+
+## PayPal
+
+PayPal is a third way to pay. The merchant connects their **own** PayPal app in the dashboard
+(sidebar, under Settings: **Payment methods** → **PayPal** → **Settings** tab → **Connect PayPal**),
+by pasting the app's **Client ID** and **Secret** from PayPal Developer. Only the account owner can
+do it, and only once the account is approved. A first connection starts with **PayPal payments**
+on. Your server uses the same calls and the same events as for crypto and card. Fianto creates its
+own webhook in the merchant's PayPal app when they connect. The merchant's steps are on
+https://docs.fianto.xyz/merchants/paypal-payments.md.
+
+The payer picks **PayPal** on Fianto's page and pays with their PayPal account, in PayPal's own
+window, in US dollars. They need no wallet and no USDC. The money goes straight into the merchant's
+own PayPal account. Fianto never holds it and takes no fee on it.
+
+PayPal is offered only when all of these hold:
+
+- the merchant is approved and not suspended (on devnet too: before approval, no PayPal);
+- PayPal is connected and needs no fix, and **PayPal payments** is on;
+- the amount is more than $0 and in whole cents;
+- the checkout was not limited to other ways to pay;
+- for a subscription: the merchant's **PayPal subscriptions** switch is on, the PayPal app may save
+  payment methods, and the price is at least $1.00 (subscriptions.md).
+
+Payment links, the shop and invoices offer PayPal too when these hold. A PayPal sale through a
+payment link or the shop reads `payment.method: "paypal"` in its events.
+
+What a PayPal payment looks like:
+
+- No Fianto fee and no network fee: `fee_amount` and `network_fee_amount` are `"0"`, `total_amount`
+  equals `amount`, `currency` is `"USD"`.
+- `gateway: "paypal"`, `method: "paypal"`. `signature`, `slot`, `block_time`, `card` and
+  `customer.wallet` are `null`. `customer.email` is the email of the payer's PayPal account.
+- The payment is paid, and `order.paid` is sent, once PayPal reports its capture completed.
+- It is not final: the merchant can refund it, and the buyer can open a dispute with PayPal
+  (refunds-and-disputes.md). Refunds, disputes and the PayPal balance are dashboard only. The v1 API
+  has no endpoint for them.
+- When a PayPal payment arrives on an order already paid, Fianto automatically asks PayPal to refund
+  it in full. `order.duplicate_payment` carries `duplicate: { signature: null, amount, gateway:
+  "paypal" }`. Fianto retries that request, and a refund PayPal never makes is left for a person to
+  sort out.
+
+**Test mode.** On devnet the merchant connects the keys of a PayPal **sandbox** app; on mainnet the
+keys of a live PayPal app. Each refuses the other kind. There is no test payment button for PayPal.
+To try your route without a payment, send a signed PayPal sample (testing.md).
 
 ## Pay by transfer
 
@@ -217,6 +270,8 @@ export const POST = createWebhookHandler({
     const { order_id, total_amount, currency } = event.data;
     if (event.data.payment.method === 'card') {
       await fulfil(order_id, `${money.format(total_amount, currency)} by card`);
+    } else if (event.data.payment.method === 'paypal') {
+      await fulfil(order_id, `${money.format(total_amount, currency)} with PayPal`);
     } else {
       // Crypto, including Pay by transfer. Events stored before card payments have no `method` key.
       await fulfil(order_id, `${money.format(total_amount, currency)}, Solana ${event.data.payment.signature}`);
@@ -225,14 +280,21 @@ export const POST = createWebhookHandler({
 });
 ```
 
+Keep the three branches in this order everywhere: `card`, then `paypal`, then `else` for crypto.
+Code that still has the old rule (`=== 'card'`, then `else`) sends a PayPal payment into the crypto
+branch, where `signature` is null. Add the PayPal branch before the merchant connects PayPal.
+
 ## Common mistakes
 
 | Mistake | Fix |
 |---|---|
-| Testing `method === 'crypto'` | Old events have no `method`. Test `=== 'card'`, then `else` |
+| Testing `method === 'crypto'` | Old events have no `method`. Test `=== 'card'`, then `=== 'paypal'`, then `else` |
+| A PayPal payment lands in the crypto branch with `signature: null` | Add `else if (method === 'paypal')` before the `else` |
 | Writing Stripe Checkout or Stripe webhook code | Not needed. Fianto runs Stripe's checkout with the merchant's key and sends its own events |
+| Writing PayPal buttons or PayPal webhook code | Not needed. Use the same Fianto session and events. Fianto creates its own webhook in the merchant's PayPal app |
+| 422 `payment_method_unavailable` with `method: "paypal"` | PayPal is not connected or needs a fix, PayPal payments is off, the merchant is not approved, or the amount is not whole cents. Retry the same `order_id` with a list that holds `crypto`, or ask the merchant to check PayPal in the dashboard |
 | Expecting a card for $0.50 or $12.345 | Cards need whole cents from $1.00. Leave crypto on |
-| Trying cards before approval | Never offered before approval, on devnet too |
+| Trying cards or PayPal before approval | Never offered before approval, on devnet too |
 | Reading `customer.wallet` to find who paid by transfer | It is `null`. Use your own `order_id`, `customer_reference` or the email |
 | Assuming Fianto refunds a transfer overpayment | The merchant refunds it (refunds-and-disputes.md) |
 | Refunding a transfer to the address the payment signature shows | That is Fianto's one-time address. Ask the payer where to send it |

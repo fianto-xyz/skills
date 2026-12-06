@@ -38,7 +38,8 @@ Idempotency · Pagination and filters · Rate limits · Common mistakes
 | Webhooks | `POST /v1/webhook/test-event` |
 
 Nothing else exists: no refund, dispute, balance or payout endpoint (card refunds, disputes, Stripe
-balances and payouts are dashboard only; crypto refunds are sent from the merchant's wallet), no
+balances and payouts, and PayPal refunds, disputes and balances, are dashboard only; crypto refunds
+are sent from the merchant's wallet), no
 customers API, no product/price writes, no redelivery API, no webhook-endpoint management API.
 
 ## Authentication: HTTP Basic
@@ -90,7 +91,7 @@ no test wallet),
 `expires_at_out_of_range`, 404 `price_not_found`, 409 `order_already_paid`, 409 `payment_in_progress`,
 409 `session_not_reissuable`, 409 `session_not_cancelable`, 409 `checkout_unavailable`, 422
 `merchant_token_account_missing`, 422 `payment_method_unavailable` (`field: "payment_methods"`, plus
-`method: "card"`; checkout.md), 400 `price_id_required` / `amount_not_allowed`, 422
+`method: "card"` or `"paypal"`; checkout.md), 400 `price_id_required` / `amount_not_allowed`, 422
 `price_not_recurring`, 429 `plan_limit_reached`, 409 `subscription_already_ended`, 409
 `webhook_endpoint_not_active`, 429 `rate_limited`, 500 `internal_error`.
 

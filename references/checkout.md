@@ -6,7 +6,7 @@ https://docs.fianto.xyz/developers/idempotency.md
 
 A checkout session is one checkout link for one of your orders. Your server creates it, the payer
 pays on Fianto's page, and Fianto tells your server when the payment is final. This file covers
-one-time payments (`mode: payment`). Subscriptions: subscriptions.md. Card or crypto: payment-methods.md.
+one-time payments (`mode: payment`). Subscriptions: subscriptions.md. Crypto, card or PayPal: payment-methods.md.
 
 Contents: Create · The url comes back once · Send the payer · Fulfil · Reissue and cancel ·
 Statuses · Discount codes · Errors · Common mistakes
@@ -47,7 +47,7 @@ const session = await fianto.checkoutSessions.create(
 | `customer_email`, `customer_reference` | Your own details about the payer. `customer_reference` comes back as `customer.reference` |
 | `metadata` | Up to 20 keys; key up to 40 characters, value up to 500 |
 | `line_items` | Up to 50, shown to the payer only. Fianto never adds them up or checks them |
-| `payment_methods` | Optional: `["crypto"]`, `["card"]` or both. Leave it out to offer every method the merchant turned on (payment-methods.md) |
+| `payment_methods` | Optional: one to three of `"crypto"`, `"card"` and `"paypal"`. Leave it out to offer every method the merchant turned on (payment-methods.md) |
 
 Unknown fields fail with 400 `validation_failed` (`field` names the first). A JSON number for
 `amount` fails too: send a string.
@@ -86,7 +86,7 @@ The SDK route helpers handle this: same `order_id` and same terms → they reiss
 For crypto, the page shows the payer success at **confirmed**. Fianto marks the order `PAID`, the
 payment `SUCCEEDED`, and sends `order.paid` (plus `checkout.session.completed` if the session was
 still open) only at **finalized**. A card payment does all of this in one step, once Stripe reports
-it paid.
+it paid, and a PayPal payment once PayPal reports its capture completed.
 
 Fulfil from the verified `order.paid` webhook, or from a server read that shows the order `PAID`:
 `fianto.orders.retrieveByOrderId(orderId)` (`GET /v1/orders/lookup?order_id=`). Before fulfilling,
@@ -168,7 +168,7 @@ session you created. Events created before October 2026 lack these three fields.
 | 409 `order_id_in_use` | The `order_id` belongs to a completed session with no order (such as a subscription) → new `order_id` |
 | 422 `merchant_token_account_missing` | The receiving wallet has no USDC token account → send it any USDC once |
 | 409 `checkout_wallet_required` | Devnet before approval, no test wallet set (testing.md) |
-| 422 `payment_method_unavailable` | `["card"]` and no card can serve this checkout (payment-methods.md) |
+| 422 `payment_method_unavailable` | A list without `crypto` (such as `["card"]` or `["paypal"]`) that none of its methods can serve; `method` says `card` or `paypal` (payment-methods.md) |
 | `url` is `null` | The order already has an open session, or you read instead of created → reissue |
 | 409 `session_not_reissuable` | Not open or under 120 s left → cancel it if open, then create again with the same `order_id` |
 | 409 `payment_in_progress` | Wait. Do not start a second payment for the order |

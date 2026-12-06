@@ -5,21 +5,21 @@ https://docs.fianto.xyz/get-started/how-money-moves.md, https://docs.fianto.xyz/
 https://docs.fianto.xyz/concepts/fees.md, https://docs.fianto.xyz/concepts/finality.md,
 https://docs.fianto.xyz/concepts/payment-lifecycle.md, https://docs.fianto.xyz/concepts/subscription-lifecycle.md,
 https://docs.fianto.xyz/payers/what-it-costs.md, https://docs.fianto.xyz/payers/get-help.md,
-https://docs.fianto.xyz/merchants/pay-by-transfer.md
+https://docs.fianto.xyz/merchants/pay-by-transfer.md, https://docs.fianto.xyz/payers/paying-with-paypal.md
 
 Use this to answer "how does it work?", "who pays what?" and "why hasn't my order updated?" for a
 developer, a merchant or a payer.
 
-Contents: Who does what · A crypto payment · A card payment · Fees · Subscriptions · What Fianto is
-not · Short answers · Ids
+Contents: Who does what · A crypto payment · A card payment · A PayPal payment · Fees ·
+Subscriptions · What Fianto is not · Short answers · Ids
 
 ## Who does what
 
 | Who | Does |
 |---|---|
-| Merchant | Owns the Fianto account, the receiving wallet, the products and prices, and for cards their own Stripe account |
+| Merchant | Owns the Fianto account, the receiving wallet, the products and prices, for cards their own Stripe account, and for PayPal their own PayPal app and account |
 | Developer | Writes the checkout route, the pay button and the webhook route |
-| Payer | Pays on Fianto's checkout page, from a Solana wallet or by card. Manages subscriptions at fianto.xyz/my |
+| Payer | Pays on Fianto's checkout page, from a Solana wallet, by card or with PayPal. Manages subscriptions at fianto.xyz/my (a PayPal subscription has no cancel there: the link in Fianto's emails, or the merchant, cancels it) |
 | Fianto | Hosts the checkout, sends the payer's signed transaction to Solana and follows it, runs Stripe's checkout with the merchant's own key, sends webhooks, charges renewals |
 
 ## A crypto payment
@@ -52,6 +52,17 @@ checkout inside Fianto's page, in US dollars, 1:1 with USDC. The money goes into
 Stripe account. It is paid at once (no confirmed step), and it can be refunded by the merchant or
 disputed by the cardholder (refunds-and-disputes.md).
 
+## A PayPal payment
+
+Once the merchant connects their own PayPal app and **PayPal payments** is on, the checkout can
+offer PayPal (amount more than $0.00 and in whole cents, approved merchant; for a subscription,
+PayPal subscriptions on and at least $1.00). The payer pays with their PayPal account, in PayPal's
+own window, in US dollars. The money goes into the merchant's own PayPal account, and Fianto never
+moves it. It is paid once PayPal reports its capture completed. It is not final: the merchant can
+refund it, and the buyer can open a dispute with PayPal (refunds-and-disputes.md).
+
+## Other ways to pay on one-time checkouts
+
 On one-time checkouts a payer can also pay by **transfer** (from an exchange or a wallet that cannot
 connect) or **scan to pay** with a phone wallet that supports Solana Pay (payment-methods.md).
 
@@ -61,6 +72,7 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
 |---|---|---|---|---|
 | One-time crypto payment | Payer → merchant | Payer, when above zero | Payer | Fianto |
 | One-time card payment | Payer → merchant's Stripe (USD) | None | None | None |
+| One-time PayPal payment | Payer → merchant's PayPal (USD) | None | None | None |
 | Subscribing (crypto) | Payer, first period | Payer, when above zero | Payer, when the plan carries one | Fianto, plus the account deposits |
 | Each renewal (crypto) | Taken from the payer's wallet | Taken with it | Taken with it | Fianto |
 
@@ -70,7 +82,9 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
 - **The network fee** is a flat fee in USDC, currently 0.01 USDC, paid by the payer on top. It is
   not the Solana fee, which Fianto pays.
 - **The merchant receives the full price** on crypto. On a card payment, Fianto takes nothing;
-  Stripe charges its own fees in the merchant's Stripe account.
+  Stripe charges its own fees in the merchant's Stripe account. On a PayPal payment, Fianto takes
+  nothing either; the checkout's breakdown has a "PayPal fee" row that reads "Paid by" and the
+  merchant's name.
 - In the API: `amount` = price, `fee_amount` = service fee, `network_fee_amount` = network fee,
   `total_amount` = what the payer paid.
 
@@ -85,21 +99,26 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
   failure ends it. Missed periods are never billed later.
 - By card (when the merchant turns card subscriptions on): the card is saved in the merchant's
   Stripe account and charged every 30 or 365 days, with no Fianto fee.
+- With PayPal (when the merchant turns PayPal subscriptions on; not open to every merchant): the
+  payer saves their PayPal account once, and Fianto charges it every 30 or 365 days.
 - Payers see and cancel subscriptions at **fianto.xyz/my**. Their cancel takes effect at the period
-  end. A merchant's cancel is final.
+  end. A merchant's cancel is final. A PayPal subscription has no cancel at fianto.xyz/my: the payer
+  uses the link "Manage or cancel your subscription" in one of Fianto's subscription emails, or asks
+  the merchant (subscriptions.md).
 
 ## What Fianto is not
 
 - **Not a custodian.** Crypto goes to the merchant's wallet, card money to the merchant's Stripe
-  account.
+  account, PayPal money to the merchant's PayPal account.
 - **No refund endpoint** (nor for disputes, balances, payouts, customers or payment links).
 - **Not live before review.** Every merchant is approved by Fianto first. Before that, only Test
   mode on devnet works, on part of the API.
 - **Not one key for both networks.** The live secret works only on mainnet, the test secret only on
   devnet.
-- **Not an email service for payers.** Fianto emails a shop buyer their delivery, a card subscriber
-  about their subscription, and a receipt for a one-time card payment through a payment link. It
-  does not email documents, crypto payment-link receipts or invoice links.
+- **Not an email service for payers.** Fianto emails a shop buyer their delivery, a card or PayPal
+  subscriber about their subscription, and a receipt for a one-time card payment through a payment
+  link. It does not email documents, crypto payment-link receipts or invoice links, and it sends no
+  email for a one-time PayPal payment.
 
 ## Short answers
 
@@ -107,11 +126,12 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
 |---|---|
 | "The payer saw success but my order is not paid" | Normal for a few moments on crypto: success shows at confirmed, `order.paid` comes at finalized. If it stays pending, check the webhook URL is verified, and read the order with `retrieveByOrderId` |
 | "The popup closed. Did they pay?" | Unknown. Check the order. Never say they were not charged |
-| "Can I refund through the API?" | No. Crypto: the merchant sends USDC back from their wallet (the dashboard can build it for an invoiced payment). Card: refund in the dashboard; Stripe sends it to the card |
-| "Can a card payment be disputed?" | Yes. The merchant answers or accepts it on the dashboard's Disputes page. `payment.disputed` tells your server |
+| "Can I refund through the API?" | No. Crypto: the merchant sends USDC back from their wallet (the dashboard can build it for an invoiced payment). Card: refund in the dashboard; Stripe sends it to the card. PayPal: refund in the dashboard; it goes back through the merchant's PayPal account |
+| "Can a card or PayPal payment be disputed?" | Yes. The merchant answers or accepts it on the dashboard's Disputes page. `payment.disputed` tells your server |
 | "Why does the payer pay more than my price?" | On crypto, the service fee (when above zero) and the 0.01 USDC network fee are added on top |
 | "Can I change a subscriber's price?" | No. Add a new price for new subscribers |
-| "The payer paid twice" | `order.duplicate_payment`. Crypto: the USDC is in the merchant's wallet; refund it by hand. Card: Fianto refunds the duplicate in full by itself |
+| "The payer paid twice" | `order.duplicate_payment`. Crypto: the USDC is in the merchant's wallet; refund it by hand. Card: Fianto refunds the duplicate in full by itself. PayPal: Fianto automatically asks PayPal to refund it in full |
+| "My code treats a PayPal payment as crypto" | It branches `=== 'card'`, then `else`. Add `else if (method === 'paypal')` before the `else` (payment-methods.md) |
 | "Can a customer pay from an exchange?" | Yes, on one-time checkouts: **Transfer** on the checkout page. They send USDC on Solana to a one-time address (payment-methods.md) |
 | "A payer paid by transfer and sent too much" | The order is paid, and an "Overpaid" refund item (`transfer.refund_due`) appears. The merchant sends the extra back and marks it refunded (refunds-and-disputes.md) |
 | "A customer sent money from an exchange and says it did not arrive" | Follow the checklist in payment-methods.md ("A customer says their transfer did not arrive") |
@@ -125,6 +145,7 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
 `fian_app_` application · `fian_sk_live_` mainnet secret · `fian_sk_test_` devnet secret · `whsec_`
 webhook secret · `fian_cs_` checkout session · `fian_ord_` order · `fian_pay_` payment ·
 `fian_cus_` customer · `fian_sub_` subscription · `fian_plan_` on-chain plan · `fian_price_` price ·
-`fian_inv_` document · `fian_xpay_` recorded transfer · `fian_ref_` card refund · `fian_dsp_` dispute ·
+`fian_inv_` document · `fian_xpay_` recorded transfer · `fian_ref_` card refund · `fian_dsp_` card
+dispute · `fian_ppd_` PayPal dispute ·
 `fian_tri_` transfer refund item · `evt_` event · `req_` request id. `order_id` is always the
 merchant's own id.
