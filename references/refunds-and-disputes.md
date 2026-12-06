@@ -132,7 +132,10 @@ export const POST = createWebhookHandler({
 - Sum by event id. Never pair or dedupe by `refund.id`: one card refund can be two `succeeded`
   events with the same `refund.id`. `refund.id` is a card refund's `fian_ref_…`, a PayPal refund's
   UUID, a recorded crypto refund's id, or the dispute's id (`fian_dsp_…` or `fian_ppd_…`) for
-  `dispute_lost` and `reversed`. `refund.gateway` is `stripe`, `paypal` or `solana`.
+  `dispute_lost` and `reversed`. One exception: a refund made in PayPal while the payment has a lost
+  or accepted dispute is published as `dispute_lost` with its own refund id (a UUID), but only when
+  it raises `refunded_amount`; otherwise nothing is published. `refund.gateway` is `stripe`,
+  `paypal` or `solana`.
 - Never sum `refund.amount`. It can be more than the figure moved. `applied_amount` is the move.
 - Never undo a `dispute_lost` when a `reversed` arrives; they need not be equal.
 - Never order events by `timestamp`.

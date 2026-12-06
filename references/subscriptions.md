@@ -179,7 +179,7 @@ subscription session answers 422 `payment_method_unavailable` with `method: "pay
   and a charge's `payment.signature` `null`. In `GET /v1/subscriptions/{id}`, `paypal_account` is
   `{ email, saved_at, consent }`, or `null` when none is recorded.
 - A failed charge's `failure.reason` uses the card names: `CARD_DECLINED`, `CARD_UNUSABLE` (these
-  use a try) or `GATEWAY_ERROR` (this one does not). `subscription.payment_failed` is sent for
+  use a try), `GATEWAY_ERROR` or `GATEWAY_UNAVAILABLE` (these do not). `subscription.payment_failed` is sent for
   `CARD_DECLINED` and `CARD_UNUSABLE`.
 - When Fianto cannot charge the PayPal account for a renewal, it emails the payer "Update PayPal to
   keep paying" the merchant, with an **Update PayPal** button: "Update PayPal by" the date it gives,

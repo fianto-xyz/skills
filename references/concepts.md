@@ -116,10 +116,12 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
   mode on devnet works, on part of the API.
 - **Not one key for both networks.** The live secret works only on mainnet, the test secret only on
   devnet.
-- **Not an email service for payers.** Fianto emails a shop buyer their delivery, a card or PayPal
-  subscriber about their subscription, and a receipt for a one-time card payment through a payment
-  link. It does not email documents, crypto payment-link receipts or invoice links, and it sends no
-  email for a one-time PayPal payment.
+- **Not an email service for payers.** Fianto emails a shop buyer their delivery (a PayPal buyer
+  too), a card or PayPal subscriber about their subscription, and a receipt for a one-time card or
+  PayPal payment through a payment link. A PayPal payer's receipt goes to their PayPal account's
+  email address, or else to the address they gave. It does not email documents, crypto payment-link
+  receipts or invoice links, and it sends no email for any other one-time PayPal payment (one your
+  own code's checkout session takes).
 
 ## Short answers
 

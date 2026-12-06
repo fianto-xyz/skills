@@ -49,8 +49,9 @@ What to know:
   passed), Full (limit reached). Only Open takes payments. You close and reopen a link; you cannot
   delete it.
 - There is no cart and no quantity. To charge another amount, make a new link.
-- Fianto sends the payer no email about a crypto payment through a link. A one-time card payment
-  gets a receipt email ("Receipt: <amount> to <merchant>").
+- Fianto sends the payer no email about a crypto payment through a link. A one-time card or PayPal
+  payment gets a receipt email ("Receipt: <amount> to <merchant>"). A PayPal payer's goes to their
+  PayPal account's email address, or else to the address they gave.
 - A link can come with community access (below).
 - Payment links work on devnet too (Test mode), even before approval once a test wallet is set.
   Before approval a link cannot send payers to the merchant's site after payment.
@@ -86,8 +87,8 @@ subscription ends (a one-time payment's access does not end unless the merchant 
 2. Tick the community on each shop product that opens it, or on a payment link: **Advanced options**
    → "Community access" when creating it, or **Edit** on an existing link. At most 10 per link.
 3. After paying, the buyer sees "Your communities" on the receipt with **Join on Telegram** or
-   **Join Discord**. Shop buyers who gave an email get the Join line in Fianto's email; a card payment
-   through a link gets a receipt email with a Join link (only the newest one works). Wallet payers
+   **Join Discord**. Shop buyers who gave an email get the Join line in Fianto's email; a card or PayPal
+   payment through a link gets a receipt email with a Join link (only the newest one works). Wallet payers
    can also join from the purchase in the payer portal.
 
 A checkout session your own code creates gives **no** community access. Community access is not
