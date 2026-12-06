@@ -45,8 +45,9 @@ A refund the merchant makes in PayPal's own dashboard is recorded too. With invo
 refund gets a credit note. Each refund that moves the payment's `refunded_amount` sends
 `payment.refunded` with `refund.gateway: "paypal"`. A PayPal refund's `refund.id` is a UUID.
 
-A refund PayPal has not finished can still fail. Then `refunded_amount` does not go up, and Fianto
-emails the merchant "A PayPal refund failed" so they can refund it again or contact the customer.
+A refund the merchant made that PayPal has not finished can still fail. Then `refunded_amount`
+does not go up, and Fianto emails the merchant "A PayPal refund failed" so they can refund it
+again or contact the customer.
 
 ## Refund a crypto payment
 

@@ -145,7 +145,7 @@ What a PayPal payment looks like:
   stop it. Then no payment is recorded, and the payer can try PayPal again or pay another way.
 - PayPal can hold a payment until the merchant acts in their own PayPal account. Fianto emails the
   merchant, and the payment is paid (`order.paid`) once PayPal releases it.
-- When a PayPal refund that PayPal has not finished fails, Fianto emails the merchant
+- When a refund the merchant made fails before PayPal finishes it, Fianto emails the merchant
   (refunds-and-disputes.md).
 - It is not final: the merchant can refund it, and the buyer can open a dispute with PayPal
   (refunds-and-disputes.md). Refunds, disputes and the PayPal balance are dashboard only. The v1 API
@@ -155,8 +155,9 @@ What a PayPal payment looks like:
   "paypal" }`. Fianto retries that request, and a refund PayPal never makes is left for a person to
   sort out.
 
-If PayPal stops accepting the merchant's keys for good, the merchant can still disconnect PayPal,
-as long as no PayPal payment, refund or subscription is left undecided.
+If PayPal stops accepting the merchant's keys for good (PayPal shows "Needs a fix"), the merchant
+can still disconnect PayPal, as long as no PayPal payment, refund, saved PayPal account or
+subscription charge is left undecided and no PayPal subscription is still running.
 
 **Test mode.** On devnet the merchant connects the keys of a PayPal **sandbox** app; on mainnet the
 keys of a live PayPal app. Each refuses the other kind. There is no test payment button for PayPal.
