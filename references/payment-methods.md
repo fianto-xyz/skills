@@ -161,6 +161,10 @@ subscription charge is left undecided and no PayPal subscription is still runnin
 refused less than 3 hours ago counts as undecided: for those 3 hours Fianto checks that no other try
 of the same payment went through.
 
+With working keys the same rule holds: a payment PayPal refused in the last 3 hours keeps PayPal
+connected until 3 hours after the refusal. Fianto first checks it with PayPal and records the payment
+if it went through.
+
 **Test mode.** On devnet the merchant connects the keys of a PayPal **sandbox** app; on mainnet the
 keys of a live PayPal app. Each refuses the other kind. There is no test payment button for PayPal.
 To try your route without a payment, send a signed PayPal sample (testing.md).
