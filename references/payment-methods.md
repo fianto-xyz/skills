@@ -150,8 +150,9 @@ What a PayPal payment looks like:
   stop it. Then no payment is recorded, and the payer can try PayPal again or pay another way.
 - PayPal can hold a payment until the merchant acts in their own PayPal account. Fianto emails the
   merchant, and the payment is paid (`order.paid`) once PayPal releases it. A subscription payment
-  PayPal holds the same way is emailed at most once a day per hold reason (one-time payments still get
-  one email each); the subscriber gets no email.
+  PayPal holds the same way is emailed at most once a day for each reason PayPal gives, unless the
+  merchant's PayPal connection changes, so the merchant usually gets one email a day, not one per
+  payment (one-time payments still get one email each); the subscriber gets no email.
 - When a refund the merchant made fails before PayPal finishes it, Fianto emails the merchant
   (refunds-and-disputes.md).
 - It is not final: the merchant can refund it, and the buyer can open a dispute with PayPal
