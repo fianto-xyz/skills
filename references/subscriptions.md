@@ -170,8 +170,8 @@ merchant's PayPal page: "Customers subscribe with PayPal. PayPal charges them ea
 PayPal connection starts with it off. PayPal runs the subscription: the payer approves it in PayPal,
 and PayPal makes every charge, every 30 or 365 days, in the merchant's own PayPal account. Fianto
 creates a PayPal plan for each price in the merchant's PayPal account and records each payment.
-Nothing is saved with Fianto. They are not open to every merchant: turning the switch on asks PayPal
-whether the merchant's account can take subscriptions, and if not the dashboard says "Your PayPal
+Nothing is saved with Fianto. Turning the switch on asks PayPal whether the merchant's account can
+take subscriptions, and if not the dashboard says "Your PayPal
 account can't take PayPal subscriptions yet. Check in PayPal that your business account can accept
 subscriptions, then try again." A PayPal subscription session also needs at least $1.00, today and
 on the list price. While PayPal cannot serve it, `payment_methods: ['paypal']` on a subscription
@@ -182,7 +182,7 @@ session answers 422 `payment_method_unavailable` with `method: "paypal"`.
 - The data reads `method: 'paypal'`, `gateway: 'paypal'`, `card` `null`, `customer.wallet` `null`,
   and a charge's `payment.signature` `null`. `paypal_subscription_id` is PayPal's own id of the
   subscription (`I-…`), in `GET /v1/subscriptions/{id}` and in the events; it is absent on crypto and
-  card subscriptions and on a PayPal subscription made before December 2026 (SDK 0.9.1). In
+  card subscriptions and on an older PayPal subscription, made before PayPal ran the billing (SDK 0.9.1). In
   `GET /v1/subscriptions/{id}`, `paypal_account` is `{ email, saved_at, consent }`, or `null` when
   none is recorded.
 - `subscription.created` fires once PayPal's first payment has gone through. If PayPal cannot take
@@ -208,10 +208,10 @@ session answers 422 `payment_method_unavailable` with `method: "paypal"`.
   cancel in their PayPal account, or ask the merchant. The merchant cancels it from its page in
   **Subscriptions**, or your server calls `POST /v1/subscriptions/{id}/cancel`. The period already
   paid runs to its end on a cancel at the period end. PayPal's cancel stops billing at once, so
-  Fianto sends it to PayPal 48 hours before PayPal's next charge; after that the cancel can no
-  longer be withdrawn ("This subscription is already cancelled at PayPal, so it can't be kept.
+  Fianto sends it to PayPal 48 hours before PayPal's next charge. Until then the payer can withdraw
+  their own cancel (Keep); after it they can't ("This subscription is already cancelled at PayPal, so it can't be kept.
   Subscribe again to continue."). A cancel made in PayPal sends `subscription.cancel_scheduled`,
-  ends at the period end and cannot be withdrawn.
+  ends at the period end and cannot be withdrawn. A merchant's cancel cannot be undone.
 
 ## Money (crypto)
 

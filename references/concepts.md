@@ -100,7 +100,7 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
   The 4th counted failure ends it. Missed periods are never billed later.
 - By card (when the merchant turns card subscriptions on): the card is saved in the merchant's
   Stripe account and charged every 30 or 365 days, with no Fianto fee.
-- With PayPal (when the merchant turns PayPal subscriptions on; not open to every merchant): PayPal
+- With PayPal (when the merchant turns PayPal subscriptions on): PayPal
   runs the subscription. The payer approves it in PayPal, PayPal charges their PayPal account every
   30 or 365 days, and Fianto records each payment. Nothing is saved with Fianto.
 - Payers see and cancel subscriptions at **fianto.xyz/my**. Their cancel takes effect at the period
