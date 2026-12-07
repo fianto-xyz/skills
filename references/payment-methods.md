@@ -164,12 +164,15 @@ What a PayPal payment looks like:
 
 While the PayPal connection needs a fix (refused keys, a lost webhook), new PayPal payments pause and
 the dashboard's **Needs attention** and Overview strip say "Fix PayPal", which opens PayPal's
-**Settings** tab. After a disconnect, a merchant who took PayPal payments keeps the Method column and
-filter on Payments.
+**Settings** tab. A PayPal dispute waiting for the merchant's answer adds to the same
+"1 dispute needs a response" line as a card dispute. After a disconnect, a merchant who took PayPal
+payments keeps the Method column and filter on Payments.
 
 When the merchant closes their Fianto account, a PayPal dispute waiting for their answer stops the
 close, as a card dispute does. One PayPal is still deciding does not: the checklist says "Follow
-them in your PayPal account after closing."
+them in your PayPal account after closing." Running PayPal subscriptions ("Cancel them, or wait
+until they end.") and a connected PayPal ("PayPal is connected": "Disconnect PayPal in Payment
+methods.") also stop the close.
 
 If PayPal stops accepting the merchant's keys for good (PayPal shows "Needs a fix"), the merchant
 can still disconnect PayPal, as long as no PayPal payment, refund, saved PayPal account or

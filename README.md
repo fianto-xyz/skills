@@ -145,7 +145,7 @@ any code you give an agent.
 Every fact comes from the Fianto docs at https://docs.fianto.xyz. Each reference file links the
 pages it is based on, and agents read `<page>.md` from there for anything the skill leaves out. When
 Fianto's API, SDK or docs change, update the matching reference and bump `version` in the
-`SKILL.md` frontmatter (now 0.9.2). Keep `SKILL.md` under 500 lines.
+`SKILL.md` frontmatter (now 0.9.3). Keep `SKILL.md` under 500 lines.
 
 ## Links
 
