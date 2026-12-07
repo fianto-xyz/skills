@@ -23,6 +23,11 @@ both without crypto, `["crypto"]` crypto alone. On a one-time session, `crypto` 
 payment and Pay by transfer. Card types need `@fianto/sdk` 0.7.0 or later, PayPal types 0.9.0 or
 later.
 
+Once the merchant connects PayPal, a session without `payment_methods` offers PayPal too. If the
+merchant's server is not ready for PayPal payments yet, send `payment_methods: ['crypto', 'card']` to
+keep PayPal off its checkouts. The dashboard warns about this when a merchant with an active API key
+connects PayPal.
+
 ```ts
 import { Fianto, isFiantoError } from '@fianto/sdk';
 
