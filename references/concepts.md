@@ -19,7 +19,7 @@ Subscriptions · What Fianto is not · Short answers · Ids
 |---|---|
 | Merchant | Owns the Fianto account, the receiving wallet, the products and prices, for cards their own Stripe account, and for PayPal their own PayPal app and account |
 | Developer | Writes the checkout route, the pay button and the webhook route |
-| Payer | Pays on Fianto's checkout page, from a Solana wallet, by card or with PayPal. Manages subscriptions at fianto.xyz/my (a PayPal subscription has no cancel there: the link in Fianto's emails, or the merchant, cancels it) |
+| Payer | Pays on Fianto's checkout page, from a Solana wallet, by card or with PayPal. Manages subscriptions at fianto.xyz/my (a card or PayPal subscription after signing in by email) |
 | Fianto | Hosts the checkout, sends the payer's signed transaction to Solana and follows it, runs Stripe's checkout with the merchant's own key, offers PayPal with the merchant's own PayPal app (the money goes into the merchant's PayPal account; Fianto never moves it), sends webhooks, charges renewals |
 
 ## A crypto payment
@@ -103,9 +103,9 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
 - With PayPal (when the merchant turns PayPal subscriptions on; not open to every merchant): the
   payer saves their PayPal account once, and Fianto charges it every 30 or 365 days.
 - Payers see and cancel subscriptions at **fianto.xyz/my**. Their cancel takes effect at the period
-  end. A merchant's cancel is final. A PayPal subscription has no cancel at fianto.xyz/my: the payer
-  uses the link "Manage or cancel your subscription" in one of Fianto's subscription emails, or asks
-  the merchant (subscriptions.md).
+  end. A merchant's cancel is final. A PayPal subscriber signs in to fianto.xyz/my by email (the
+  address Fianto's subscription emails go to) to cancel, or uses the link "Manage or cancel your
+  subscription" in one of those emails (subscriptions.md).
 
 ## What Fianto is not
 

@@ -130,8 +130,8 @@ await fianto.subscriptions.cancel(subscriptionId, { at: 'period_end' }); // or {
 - Ask the user before cancelling a real subscription (security.md).
 
 Payers can cancel themselves at **fianto.xyz/my** (the payer portal). It takes effect at the period
-end and sends `subscription.cancel_scheduled` with `PAYER_CANCELED`. A PayPal subscriber has no
-cancel at fianto.xyz/my: see PayPal subscriptions below.
+end and sends `subscription.cancel_scheduled` with `PAYER_CANCELED`. A card or PayPal subscriber
+signs in there by email: see PayPal subscriptions below.
 
 **Changing a price.** Prices are never edited. Add a new price for new subscribers; existing ones
 keep paying the old one. Ending a recurring price in the dashboard cancels each of its active
@@ -191,9 +191,11 @@ subscription session answers 422 `payment_method_unavailable` with `method: "pay
   keep paying" the merchant, with an **Update PayPal** button: "Update PayPal by" the date it gives,
   "or the subscription ends." Fianto sends its subscription emails to the email of the payer's PayPal
   account.
-- **Cancelling.** fianto.xyz/my has no cancel for a PayPal subscription. The payer cancels with the
-  link "Manage or cancel your subscription" in one of Fianto's subscription emails, or asks the
-  merchant. The merchant cancels it from its page in **Subscriptions**, or your server calls
+- **Cancelling.** The payer signs in to fianto.xyz/my by email, with the address Fianto's
+  subscription emails go to. The page lists their PayPal subscriptions with the PayPal account's
+  email, and a subscription's page offers Cancel, Keep (after a cancel) and **Update PayPal** when
+  allowed. The payer can also use the link "Manage or cancel your subscription" in one of Fianto's
+  subscription emails, or ask the merchant. The merchant cancels it from its page in **Subscriptions**, or your server calls
   `POST /v1/subscriptions/{id}/cancel`. The period already paid runs to its end when the payer
   cancels.
 
