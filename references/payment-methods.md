@@ -162,6 +162,15 @@ What a PayPal payment looks like:
   "paypal" }`. Fianto retries that request, and a refund PayPal never makes is left for a person to
   sort out.
 
+While the PayPal connection needs a fix (refused keys, a lost webhook), new PayPal payments pause and
+the dashboard's **Needs attention** and Overview strip say "Fix PayPal", which opens PayPal's
+**Settings** tab. After a disconnect, a merchant who took PayPal payments keeps the Method column and
+filter on Payments.
+
+When the merchant closes their Fianto account, a PayPal dispute waiting for their answer stops the
+close, as a card dispute does. One PayPal is still deciding does not: the checklist says "Follow
+them in your PayPal account after closing."
+
 If PayPal stops accepting the merchant's keys for good (PayPal shows "Needs a fix"), the merchant
 can still disconnect PayPal, as long as no PayPal payment, refund, saved PayPal account or
 subscription charge is left undecided and no PayPal subscription is still running. A payment PayPal
