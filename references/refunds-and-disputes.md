@@ -97,13 +97,9 @@ refunded outside it. A lost dispute moves `refunded_amount` and sends `payment.r
 - A **PayPal** payment on an order already paid: Fianto automatically asks PayPal to refund it in
   full. `order.duplicate_payment` carries `duplicate: { signature: null, amount, gateway: "paypal" }`.
   Fianto retries that request, and a refund PayPal never makes is left for a person to sort out.
-- A **PayPal** subscription charge taken twice (a second PayPal charge for the same payment): Fianto
-  automatically asks PayPal to refund the second charge in full. The subscription's payment is not
-  touched: no `refunded_amount` move and no webhook. A dispute on the second charge is listed in
-  the dashboard with no payment linked to it. When Fianto sees that PayPal made a second order for one
-  period, it also looks for the other charge in the merchant's PayPal account about three hours later,
-  if the merchant's PayPal app has Transaction Search on. Tell merchants to keep PayPal's "Block
-  accidental payments" setting on: it stops a customer being charged twice for one period.
+- A **PayPal** subscription payment PayPal takes after the subscription ended or was cancelled:
+  Fianto automatically asks PayPal to refund it in full and emails the payer. A payment of a PayPal
+  subscription is refunded from its page in the dashboard like any PayPal payment.
 - Three kinds of card-subscription charge are refunded automatically too. These move no
   `refunded_amount` and send no webhook.
 - A **crypto** duplicate (`order.duplicate_payment` with a `signature`) is not refunded: the USDC is

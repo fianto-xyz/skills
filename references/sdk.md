@@ -127,7 +127,9 @@ money.format('25000000', 'USDC');            // '25.00 USDC'
 
 Responses are typed by rail. `Payment` is `CryptoPayment | CardPayment | PaypalPayment`
 (`PaypalPayment` from 0.9.0), and `Subscription`, `Order['payment']` and `CheckoutSession['payment']`
-are unions on `method` too (a card or PayPal subscription's `customer.wallet` is `null`). Narrow on
+are unions on `method` too (a card or PayPal subscription's `customer.wallet` is `null`; from 0.9.1 a
+`PaypalSubscription` has `paypal_subscription_id`, PayPal's own id, absent on one made before
+December 2026). Narrow on
 `method` before reading `signature` or `card`, in this order: card, then PayPal, then `else` for
 crypto. An `if card … else` sends a PayPal payment into the crypto branch, where `signature` is
 `null`:

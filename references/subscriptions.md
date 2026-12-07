@@ -86,10 +86,10 @@ export const POST = Webhooks({
 
 | Event | What to do |
 |---|---|
-| `subscription.created` | First period paid (crypto: subscribe transaction finalized; card: first charge paid; PayPal: PayPal reported the first charge's capture completed, that is, PayPal has taken the money). Status `ACTIVE`. Grant access |
+| `subscription.created` | First period paid (crypto: subscribe transaction finalized; card: first charge paid; PayPal: PayPal reported its first payment completed, that is, PayPal has taken the money). Status `ACTIVE`. Grant access |
 | `subscription.renewed` | A renewal was paid. Extend access to `data.current_period_end`. A `PAST_DUE` subscription is `ACTIVE` again |
-| `subscription.payment_failed` | A counted renewal failure. `data.failure` = `{ reason, attempt_no, next_attempt_at }` |
-| `subscription.past_due` | First counted failure of an `ACTIVE` subscription (sent once, with `payment_failed`). Warn the user |
+| `subscription.payment_failed` | A counted renewal failure. `data.failure` = `{ reason, attempt_no, next_attempt_at }`. Never sent for a PayPal subscription |
+| `subscription.past_due` | First counted failure of an `ACTIVE` subscription (sent once, with `payment_failed`). For a PayPal subscription: PayPal reported a failed payment (no `failure`, no `payment_failed`). Warn the user |
 | `subscription.cancel_scheduled` | It ends at the period end. `cancel_reason` is `MERCHANT_CANCELED` or `PAYER_CANCELED` |
 | `subscription.cancel_withdrawn` | The payer resumed it. Keep access |
 | `subscription.ended` | Status `ENDED` (final). Remove access. `end_reason`: `MERCHANT_CANCELED`, `PAYER_CANCELED` or `PAYMENT_FAILED`. Treat any other value as ended too |
@@ -166,38 +166,52 @@ subscription session answers 422 `payment_method_unavailable`.
 ## PayPal subscriptions
 
 PayPal subscriptions are a separate switch, **PayPal subscriptions**, on the Settings tab of the
-merchant's PayPal page. A first PayPal connection starts with it off. The payer saves their PayPal
-account once, and Fianto charges it each period, every 30 or 365 days. They are not open to every
-merchant: the switch turns on only when the merchant's PayPal app may save payment methods, and for
-live payments PayPal must approve that. A PayPal subscription session also needs at least $1.00,
-today and on the list price. While PayPal cannot serve it, `payment_methods: ['paypal']` on a
-subscription session answers 422 `payment_method_unavailable` with `method: "paypal"`.
+merchant's PayPal page: "Customers subscribe with PayPal. PayPal charges them each period." A first
+PayPal connection starts with it off. PayPal runs the subscription: the payer approves it in PayPal,
+and PayPal makes every charge, every 30 or 365 days, in the merchant's own PayPal account. Fianto
+creates a PayPal plan for each price in the merchant's PayPal account and records each payment.
+Nothing is saved with Fianto. They are not open to every merchant: turning the switch on asks PayPal
+whether the merchant's account can take subscriptions, and if not the dashboard says "Your PayPal
+account can't take PayPal subscriptions yet. Check in PayPal that your business account can accept
+subscriptions, then try again." A PayPal subscription session also needs at least $1.00, today and
+on the list price. While PayPal cannot serve it, `payment_methods: ['paypal']` on a subscription
+session answers 422 `payment_method_unavailable` with `method: "paypal"`.
 
 - Same integration: the same session, the same `subscription.*` events, the same
   `POST /v1/subscriptions/{id}/cancel`.
 - The data reads `method: 'paypal'`, `gateway: 'paypal'`, `card` `null`, `customer.wallet` `null`,
-  and a charge's `payment.signature` `null`. In `GET /v1/subscriptions/{id}`, `paypal_account` is
-  `{ email, saved_at, consent }`, or `null` when none is recorded.
-- A failed charge's `failure.reason` uses the card names: `CARD_DECLINED`, `CARD_UNUSABLE` (these
-  use a try), `GATEWAY_ERROR` or `GATEWAY_UNAVAILABLE` (these do not). `subscription.payment_failed` is sent for
-  `CARD_DECLINED` and `CARD_UNUSABLE`.
-  - `CARD_DECLINED` also covers PayPal's limit on payment attempts. The next try then waits a day,
-    or comes at the period's last try if that is sooner: read `failure.next_attempt_at`.
-  - `CARD_UNUSABLE` also covers a payer whose saved PayPal account PayPal no longer has. Fianto
-    emails the payer to update PayPal.
-  - `GATEWAY_UNAVAILABLE` also covers a merchant's PayPal app that may not save payment methods,
-    and a saved PayPal account Fianto could not check with PayPal.
-- When Fianto cannot charge the PayPal account for a renewal, it emails the payer "Update PayPal to
-  keep paying" the merchant, with an **Update PayPal** button: "Update PayPal by" the date it gives,
-  "or the subscription ends." Fianto sends its subscription emails to the email of the payer's PayPal
-  account.
+  and a charge's `payment.signature` `null`. `paypal_subscription_id` is PayPal's own id of the
+  subscription (`I-…`), in `GET /v1/subscriptions/{id}` and in the events; it is absent on crypto and
+  card subscriptions and on a PayPal subscription made before December 2026 (SDK 0.9.1). In
+  `GET /v1/subscriptions/{id}`, `paypal_account` is `{ email, saved_at, consent }`, or `null` when
+  none is recorded.
+- `subscription.created` fires once PayPal's first payment has gone through. If PayPal cannot take
+  the first payment, the subscription never starts. `subscription.renewed` fires for each later
+  PayPal payment.
+- **Failed payments.** PayPal tries a failed payment again itself, so a PayPal subscription never
+  sends `subscription.payment_failed` and has no `failure.reason`. A failed PayPal payment sends
+  `subscription.past_due` (no `failure`), and Fianto emails the payer "Your PayPal payment to" the
+  merchant "did not go through". If PayPal cannot take a payment, PayPal tries again, and the
+  subscription ends if it still cannot be collected: `subscription.ended` with `PAYMENT_FAILED`. Do
+  not state how often PayPal tries again. Fianto sends its subscription emails to the email of the
+  payer's PayPal account. There is no **Update PayPal**: the payer changes the payment method in
+  their PayPal account.
+- **Another amount.** A later payment that is not the price (the plan or the subscription was
+  changed in the merchant's PayPal account) is recorded as paid and the merchant is emailed once; it
+  is not refunded. For a first payment of another amount, Fianto asks PayPal to refund it in full, and the subscription never
+  starts. A payment PayPal takes after the subscription ended or was cancelled: Fianto asks PayPal to
+  refund it in full.
 - **Cancelling.** The payer signs in to fianto.xyz/my by email, with the address Fianto's
   subscription emails go to. The page lists their PayPal subscriptions with the PayPal account's
-  email, and a subscription's page offers Cancel, Keep (after a cancel) and **Update PayPal** when
-  allowed. The payer can also use the link "Manage or cancel your subscription" in one of Fianto's
-  subscription emails, or ask the merchant. The merchant cancels it from its page in **Subscriptions**, or your server calls
-  `POST /v1/subscriptions/{id}/cancel`. The period already paid runs to its end when the payer
-  cancels.
+  email, and a subscription's page offers Cancel and Keep (after a cancel) when allowed. The payer
+  can also use the link "Manage or cancel your subscription" in one of Fianto's subscription emails,
+  cancel in their PayPal account, or ask the merchant. The merchant cancels it from its page in
+  **Subscriptions**, or your server calls `POST /v1/subscriptions/{id}/cancel`. The period already
+  paid runs to its end on a cancel at the period end. PayPal's cancel stops billing at once, so
+  Fianto sends it to PayPal 48 hours before PayPal's next charge; after that the cancel can no
+  longer be withdrawn ("This subscription is already cancelled at PayPal, so it can't be kept.
+  Subscribe again to continue."). A cancel made in PayPal sends `subscription.cancel_scheduled`,
+  ends at the period end and cannot be withdrawn.
 
 ## Money (crypto)
 

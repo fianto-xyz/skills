@@ -132,8 +132,9 @@ PayPal is offered only when all of these hold:
 - PayPal is connected and needs no fix, and **PayPal payments** is on;
 - the amount is more than $0 and in whole cents;
 - the checkout was not limited to other ways to pay;
-- for a subscription: the merchant's **PayPal subscriptions** switch is on, the PayPal app may save
-  payment methods, and the price is at least $1.00 (subscriptions.md).
+- for a subscription: the merchant's **PayPal subscriptions** switch is on, the price is at least
+  $1.00, and PayPal has not refused the plan for that price (subscriptions.md). PayPal then runs the
+  subscription and makes every charge.
 
 Payment links, the shop and invoices offer PayPal too when these hold. A PayPal sale through a
 payment link or the shop reads `payment.method: "paypal"` in its events.
@@ -150,9 +151,7 @@ What a PayPal payment looks like:
   stop it. Then no payment is recorded, and the payer can try PayPal again or pay another way.
 - PayPal can hold a payment until the merchant acts in their own PayPal account. Fianto emails the
   merchant, and the payment is paid (`order.paid`) once PayPal releases it. A subscription payment
-  PayPal holds the same way is emailed at most once a day for each reason PayPal gives, unless the
-  merchant's PayPal connection changes, so the merchant usually gets one email a day, not one per
-  payment (one-time payments still get one email each); the subscriber gets no email.
+  PayPal holds is recorded once PayPal completes it.
 - When a refund the merchant made fails before PayPal finishes it, Fianto emails the merchant
   (refunds-and-disputes.md).
 - It is not final: the merchant can refund it, and the buyer can open a dispute with PayPal
@@ -176,8 +175,8 @@ until they end.") and a connected PayPal ("PayPal is connected": "Disconnect Pay
 methods.") also stop the close.
 
 If PayPal stops accepting the merchant's keys for good (PayPal shows "Needs a fix"), the merchant
-can still disconnect PayPal, as long as no PayPal payment, refund, saved PayPal account or
-subscription charge is left undecided and no PayPal subscription is still running. A payment PayPal
+can still disconnect PayPal, as long as no PayPal payment or refund is left undecided and no PayPal
+subscription is still running, waiting for the payer's approval, or not ended in Fianto. A payment PayPal
 refused less than 3 hours ago counts as undecided: for those 3 hours Fianto checks that no other try
 of the same payment went through.
 
