@@ -42,8 +42,10 @@ through their PayPal account:
    PayPal. Do not also refund it in PayPal."
 
 The payment's **Refunds** list shows each refund with its status ("Waiting for PayPal", "Pending at
-PayPal", "Refunded", "Taken back by PayPal", "Failed" or "Cancelled"), and "From PayPal" or "From a
-dispute" when it was not made from Fianto.
+PayPal", "Refunded", "Taken back by PayPal", "Failed", "Cancelled", "Refunded in PayPal" or "Reversed
+by dispute"), and "From PayPal" or "From a dispute" when it was not made from Fianto. "Refunded in
+PayPal" (confirmed with Fianto's team) is taken off what is left to refund but not added to
+`refunded_amount`.
 
 A refund the merchant makes in PayPal's own dashboard is recorded too. With invoices on, a PayPal
 refund gets a credit note. A refund made in PayPal that completes while the payment has an open, lost
