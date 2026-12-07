@@ -41,6 +41,10 @@ through their PayPal account:
 3. While PayPal has not finished the refund, the page says it was "sent to PayPal, waiting for
    PayPal. Do not also refund it in PayPal."
 
+The payment's **Refunds** list shows each refund with its status ("Waiting for PayPal", "Pending at
+PayPal", "Refunded", "Taken back by PayPal", "Failed" or "Cancelled"), and "From PayPal" or "From a
+dispute" when it was not made from Fianto.
+
 A refund the merchant makes in PayPal's own dashboard is recorded too. With invoices on, a PayPal
 refund gets a credit note. A refund made in PayPal that completes while the payment has an open, lost
 or accepted dispute gets no credit note: it counts as the dispute's money. Each refund that moves the payment's `refunded_amount` sends
@@ -71,7 +75,10 @@ Card and PayPal payments only. A cardholder disputes with their bank; a PayPal b
 with PayPal. The merchant answers or accepts it on the dashboard's **Disputes** page, which lists
 card and PayPal disputes together with a Method column (for cards, the Stripe key needs "Disputes:
 Write" and "Files: Write"; for PayPal, answering here needs the Disputes feature of the merchant's
-PayPal app). `dispute.id` starts with `fian_dsp_` for a card dispute and `fian_ppd_` for a PayPal
+PayPal app). A merchant who already refunded a PayPal payment can answer its dispute with "I already
+refunded it" and pick that refund (offered only once PayPal completed one). While PayPal waits for
+the buyer, the dispute stays `under_review` and its page says "Waiting for" "The customer".
+`dispute.id` starts with `fian_dsp_` for a card dispute and `fian_ppd_` for a PayPal
 one. Your server gets `payment.disputed` when it opens and each time its status changes:
 
 `data` = `{ payment, dispute: { id, status, amount, due_by } }`. `status` is `needs_response`,
