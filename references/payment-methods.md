@@ -198,8 +198,8 @@ To try your route without a payment, send a signed PayPal sample (testing.md).
 The payer sends USDC from an exchange (such as Binance or Coinbase) or from any wallet that cannot
 connect to the page. The merchant turns nothing on, and your code changes nothing.
 
-**When the checkout offers it.** The page shows **Transfer** ("From an exchange or a wallet that
-can't connect") below **Crypto wallet** and **Card** when all of these hold:
+**When the checkout offers it.** The page shows **Crypto Transfer** ("From an exchange or a wallet that
+can't connect") right below **Crypto wallet** when all of these hold:
 
 - the checkout is a one-time payment (never a subscription);
 - it takes crypto (`payment_methods` includes `crypto`, or is left out; `["card"]` excludes it);
@@ -212,7 +212,7 @@ page. It works in Test mode too, with devnet test USDC.
 
 **What the payer does:**
 
-1. Chooses **Transfer**, types an email if asked (required only for a shop purchase or a link that
+1. Chooses **Crypto Transfer**, types an email if asked (required only for a shop purchase or a link that
    requires one), and presses **Get transfer details**.
 2. The page shows "Send exactly" (the total in USDC), the network (Solana), the token (USDC) and a
    one-time Solana address for this checkout, with copy buttons and a QR code.

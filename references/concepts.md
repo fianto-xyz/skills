@@ -136,7 +136,7 @@ connect) or **scan to pay** with a phone wallet that supports Solana Pay (paymen
 | "Can I change a subscriber's price?" | No. Add a new price for new subscribers |
 | "The payer paid twice" | `order.duplicate_payment`. Crypto: the USDC is in the merchant's wallet; refund it by hand. Card: Fianto refunds the duplicate in full by itself. PayPal: Fianto automatically asks PayPal to refund it in full |
 | "My code treats a PayPal payment as crypto" | It branches `=== 'card'`, then `else`. Add `else if (method === 'paypal')` before the `else` (payment-methods.md) |
-| "Can a customer pay from an exchange?" | Yes, on one-time checkouts: **Transfer** on the checkout page. They send USDC on Solana to a one-time address (payment-methods.md) |
+| "Can a customer pay from an exchange?" | Yes, on one-time checkouts: **Crypto Transfer** on the checkout page. They send USDC on Solana to a one-time address (payment-methods.md) |
 | "A payer paid by transfer and sent too much" | The order is paid, and an "Overpaid" refund item (`transfer.refund_due`) appears. The merchant sends the extra back and marks it refunded (refunds-and-disputes.md) |
 | "A customer sent money from an exchange and says it did not arrive" | Follow the checklist in payment-methods.md ("A customer says their transfer did not arrive") |
 | "Can I test without real money?" | Yes: devnet with a test key and test USDC (testing.md) |
